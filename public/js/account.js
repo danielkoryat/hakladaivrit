@@ -29,6 +29,8 @@ const Api = {
           'אין הרשאה': 'Permission denied',
           'לא נמצא': 'Not found',
           'שגיאת שרת': 'Server error',
+          'כתבו כמה מילים לפני השליחה': 'Write a few words before sending',
+          'כתובת האימייל לא תקינה': 'That email address is not valid',
         };
         msg = translations[data.error] || 'Something went wrong. Please try again.';
       }

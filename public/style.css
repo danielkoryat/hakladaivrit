@@ -636,6 +636,37 @@ details p { margin: .6rem 0 0 !important; color: var(--c-sub-alt); }
 .auth-hint { margin: 0; font-size: .8rem; color: var(--c-sub-alt); }
 .form-error { margin: 0; min-height: 1.2em; color: var(--c-error); font-size: .9rem; }
 .auth .btn { justify-content: center; }
+.auth textarea {
+  font: inherit;
+  font-size: 1rem;
+  color: var(--c-text);
+  background: var(--c-sub);
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  padding: .65rem .8rem;
+  resize: vertical;
+}
+.auth textarea:focus { outline: none; border-color: var(--c-primary); }
+.feedback { width: min(460px, calc(100vw - 32px)); }
+.fb-faces { display: flex; gap: .4rem; justify-content: center; }
+.fb-faces button {
+  font-size: 1.6rem;
+  line-height: 1;
+  background: var(--c-sub);
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  padding: .4rem .55rem;
+  cursor: pointer;
+  filter: grayscale(.7);
+  opacity: .75;
+}
+.fb-faces button:hover, .fb-faces button.active { filter: none; opacity: 1; }
+.fb-faces button.active { border-color: var(--c-primary); }
+.footer-feedback { color: var(--c-sub-alt); font: inherit; }
+.footer-feedback:hover { color: var(--c-text); }
+.fb-item { border-top: 1px solid var(--c-grid); padding: .8rem 0; }
+.fb-item:first-of-type { border-top: 0; }
+.fb-msg { white-space: pre-wrap; overflow-wrap: anywhere; margin: .3rem 0; }
 
 .toast {
   position: fixed;

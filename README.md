@@ -383,6 +383,11 @@ test page show "can you beat it?" with the friend's score, and a message if the 
   signs in. Bots, admins and browsers sending Global Privacy Control are not logged, and the daily
   cron deletes activity older than a year. The admin page shows everyone active on a chosen day
   with their actions in order, and any person's full history.
+- **Feedback:** a "Send feedback" link in the footer opens a short form (an optional 1–5 face
+  rating, a message, and an optional reply email for guests). It never opens by itself, so it
+  doesn't interrupt anyone's typing. `/api/feedback` takes it without sign-in, limited to 10 per IP
+  every 15 minutes, and stores it in the `feedback` table. The admin page lists the newest 200
+  messages with the average rating.
 - **Analytics:** Google Analytics sends its own page views for the History API navigation. It is
   not loaded for admins or for visitors whose browser sends Global Privacy Control.
 - **Ads:** AdSense is configured with environment variables and stays off until it is set up.

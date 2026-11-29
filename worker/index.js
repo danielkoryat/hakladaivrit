@@ -74,12 +74,12 @@ const publicUser = (u, cfg) => ({ id: u.id, email: u.email, name: u.name || '', 
 
 // Best-effort limit on sign-in attempts per IP (per worker instance).
 const attempts = new Map();
-function rateLimited(ip) {
+function rateLimited(key, max = 30) {
   const now = Date.now();
   if (attempts.size > 5000) attempts.clear();
-  const a = attempts.get(ip);
-  if (!a || a.reset < now) { attempts.set(ip, { count: 1, reset: now + 15 * 60000 }); return false; }
-  return ++a.count > 30;
+  const a = attempts.get(key);
+  if (!a || a.reset < now) { attempts.set(key, { count: 1, reset: now + 15 * 60000 }); return false; }
+  return ++a.count > max;
 }
 
 // ---------- Validation ----------
@@ -479,6 +479,25 @@ async function api(request, env, route, cfg) {
     return json(204, null);
   }
 
+  // Feedback form (footer). Guests can send it too; a guest may leave an email for a reply.
+  if (route === '/feedback' && method === 'POST') {
+    if (rateLimited(`fb:${request.headers.get('CF-Connecting-IP') || 'local'}`, 10)) return json(429, { error: 'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.' });
+    const body = await readJson(request);
+    const message = str(body.message, 4000).trim();
+    if (message.length < 2) return json(400, { error: 'כתבו כמה מילים לפני השליחה' });
+    const contact = str(body.contact, 200).trim();
+    if (contact && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) return json(400, { error: 'כתובת האימייל לא תקינה' });
+    const rating = body.rating == null || body.rating === '' ? null : int(body.rating, 1, 5);
+    const user = await currentUser(request, env);
+    const vid = cookies(request).vid || '';
+    const v = visitorInfo(request);
+    await env.DB.prepare(`INSERT INTO feedback (at, user_id, visitor_id, rating, message, contact, path, site, device, browser, os, country)
+                          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`)
+      .bind(Date.now(), user ? user.id : null, VID.test(vid) ? vid : null, rating, message, contact || null,
+        clip(body.path, 200), body.site === 'en' ? 'en' : 'he', v.device, v.browser, v.os, v.country).run();
+    return json(201, { ok: true });
+  }
+
   const user = await currentUser(request, env);
   if (!user) return json(401, { error: 'יש להתחבר' });
 
@@ -583,6 +602,17 @@ async function api(request, env, route, cfg) {
     if (!cfg.admins.has(String(user.email).toLowerCase())) return json(403, { error: 'אין הרשאה' });
     const day = url.searchParams.get('day') || '';
     return json(200, await activityDay(env, cfg, /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) ? day : dayOf(Date.now(), cfg.tz)));
+  }
+
+  if (route === '/admin/feedback' && method === 'GET') {
+    if (!cfg.admins.has(String(user.email).toLowerCase())) return json(403, { error: 'אין הרשאה' });
+    const [rows, totals] = await env.DB.batch([
+      env.DB.prepare(`SELECT f.id, f.at, f.rating, f.message, f.contact, f.path, f.site, f.device, f.browser, f.os, f.country,
+                        f.visitor_id AS vid, u.id AS uid, u.name, u.email
+                      FROM feedback f LEFT JOIN users u ON u.id = f.user_id ORDER BY f.at DESC LIMIT 200`),
+      env.DB.prepare('SELECT COUNT(*) AS n, AVG(rating) AS avg, COUNT(rating) AS rated FROM feedback'),
+    ]);
+    return json(200, { items: rows.results, total: totals.results[0].n, avgRating: totals.results[0].avg, rated: totals.results[0].rated, tz: cfg.tz });
   }
 
   if (route === '/admin/person' && method === 'GET') {

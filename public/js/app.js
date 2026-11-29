@@ -121,6 +121,75 @@
   $('#auth-close').onclick = () => authDlg.close();
   authDlg.addEventListener('click', e => { if (e.target === authDlg) authDlg.close(); });
 
+  // ---------- Feedback (opened only from the footer link: never pops up by itself) ----------
+  const FACES = ['😞', '🙁', '😐', '🙂', '😍'];
+  let feedbackDlg = null, feedbackRating = null;
+  function openFeedback() {
+    if (!feedbackDlg) {
+      feedbackDlg = document.createElement('dialog');
+      feedbackDlg.className = 'auth feedback';
+      feedbackDlg.setAttribute('aria-labelledby', 'fb-title');
+      feedbackDlg.innerHTML = `
+        <form class="auth-body" method="dialog" novalidate>
+          <div class="auth-head">
+            <h2 id="fb-title">${tr('ספרו לנו מה דעתכם', 'Tell us what you think')}</h2>
+            <button type="button" class="icon-btn" data-close aria-label="${tr('סגירה', 'Close')}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
+          <p class="auth-hint">${tr('מה עובד, מה מבלבל, מה חסר? כל הערה עוזרת לנו לשפר את האתר.', 'What works, what is confusing, what is missing? Every note helps us improve the site.')}</p>
+          <div class="fb-faces" role="radiogroup" aria-label="${tr('איך האתר בעיניכם? (לא חובה)', 'How do you like the site? (optional)')}">
+            ${FACES.map((f, i) => `<button type="button" role="radio" aria-checked="false" data-rating="${i + 1}" aria-label="${i + 1} / 5">${f}</button>`).join('')}
+          </div>
+          <label>${tr('ההודעה שלכם', 'Your message')}
+            <textarea id="fb-message" rows="5" maxlength="4000" required></textarea>
+          </label>
+          <label id="fb-contact-row">${tr('אימייל לתשובה (לא חובה)', 'Email for a reply (optional)')}
+            <input id="fb-contact" type="email" maxlength="200" autocomplete="email" dir="ltr">
+          </label>
+          <p class="form-error" id="fb-error" role="alert"></p>
+          <button type="submit" class="btn primary" id="fb-send">${tr('שליחה', 'Send')}</button>
+        </form>`;
+      document.body.append(feedbackDlg);
+      const form = $('form', feedbackDlg);
+      const faces = feedbackDlg.querySelectorAll('[data-rating]');
+      const setRating = r => {
+        feedbackRating = r;
+        faces.forEach(b => { const on = Number(b.dataset.rating) === r; b.classList.toggle('active', on); b.setAttribute('aria-checked', on); });
+      };
+      faces.forEach(b => b.addEventListener('click', () => setRating(feedbackRating === Number(b.dataset.rating) ? null : Number(b.dataset.rating))));
+      $('[data-close]', feedbackDlg).onclick = () => feedbackDlg.close();
+      feedbackDlg.addEventListener('click', e => { if (e.target === feedbackDlg) feedbackDlg.close(); });
+      form.addEventListener('submit', async e => {
+        e.preventDefault();
+        const message = $('#fb-message').value.trim();
+        const err = $('#fb-error');
+        if (message.length < 2) { err.textContent = tr('כתבו כמה מילים לפני השליחה', 'Write a few words before sending'); return; }
+        err.textContent = '';
+        $('#fb-send').disabled = true;
+        try {
+          await Api.req('POST', '/feedback', {
+            message, rating: feedbackRating, contact: Account.user ? '' : $('#fb-contact').value.trim(),
+            path: location.pathname, site: SITE_LANG,
+          });
+          form.reset();
+          setRating(null);
+          feedbackDlg.close();
+          toast(tr('תודה! קיבלנו את המשוב שלכם.', 'Thank you! We got your feedback.'));
+        } catch (ex) {
+          err.textContent = ex.message;
+        } finally {
+          $('#fb-send').disabled = false;
+        }
+      });
+    }
+    $('#fb-contact-row').hidden = !!Account.user; // signed-in users: we already know how to reach them
+    $('#fb-error').textContent = '';
+    feedbackDlg.showModal();
+    $('#fb-message').focus();
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-feedback]')) { e.preventDefault(); openFeedback(); } });
+
   // ---------- Home ----------
   async function viewHome() {
     document.title = tr('הקלדה עיוורת בעברית | מבחן הקלדה, שיעורים ותרגול', 'Free Touch Typing Lessons and Typing Test | Hakladaivrit');
@@ -1121,7 +1190,35 @@
 
     renderRange();
     load();
+    feedbackPanel(view.querySelector('section.page'));
     activityPanel(view.querySelector('section.page'));
+  }
+
+  // What visitors wrote in the feedback form, newest first.
+  async function feedbackPanel(page) {
+    const el = document.createElement('div');
+    el.className = 'panel';
+    el.innerHTML = `<h2>${tr('משוב מהמשתמשים', 'User feedback')}</h2><p class="panel-sub" id="fb-sub">${tr('טוען…', 'Loading…')}</p><div id="fb-list"></div>`;
+    page.append(el);
+    let f;
+    try { f = await Api.req('GET', '/admin/feedback'); } catch (e) { $('#fb-sub', el).textContent = e.message; return; }
+    if (!el.isConnected) return;
+    const n = v => Number(v || 0).toLocaleString(tr('he-IL', 'en-US'));
+    const when = ts => new Date(ts).toLocaleString(tr('he-IL', 'en-GB'), { timeZone: f.tz, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+    $('#fb-sub', el).textContent = f.total
+      ? `${n(f.total)} ${tr('הודעות', 'messages')}${f.rated ? ` · ${tr('דירוג ממוצע', 'average rating')} ${Number(f.avgRating).toFixed(1)} / 5 (${n(f.rated)} ${tr('דירגו', 'rated')})` : ''}`
+      : tr('עדיין לא התקבל משוב. הקישור "שלחו משוב" נמצא בתחתית כל דף.', 'No feedback yet. The "Send feedback" link is at the bottom of every page.');
+    $('#fb-list', el).innerHTML = f.items.map(i => {
+      const who = i.email
+        ? `<b>${esc(i.name || i.email)}</b> <span class="muted num">${esc(i.email)}</span>`
+        : `<b>${tr('אורח/ת', 'Guest')}</b>${i.contact ? ` <a class="num" href="mailto:${esc(i.contact)}">${esc(i.contact)}</a>` : ''}`;
+      const meta = [when(i.at), i.site === 'en' ? 'EN' : 'HE', i.path, i.device, i.browser, i.country].filter(Boolean).map(esc).join(' · ');
+      return `<div class="fb-item">
+        <div>${i.rating ? `<span title="${i.rating}/5">${FACES[i.rating - 1]}</span> ` : ''}${who}</div>
+        <p class="fb-msg">${esc(i.message)}</p>
+        <div class="muted num" style="font-size:.8rem">${meta}</div>
+      </div>`;
+    }).join('');
   }
 
   // Who did what on one day: everyone active that day (accounts and anonymous browsers) with
@@ -1285,6 +1382,7 @@
           <li><strong>Results and practice</strong>: Speed, accuracy, time per keystroke for each key, and words you misspelled, so we can show you analysis and build personalized lessons. Guests: data stays in your browser only.</li>
           <li><strong>Usage statistics</strong>: We use Google Analytics to understand how many people visit the site, which pages are viewed, and where visitors come from. Google Analytics uses cookies and collects information like device type, browser, approximate location, and IP address (shortened). You can read about <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">how Google uses information</a> and install the <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener">Google Analytics opt-out browser extension</a>. If you enable Global Privacy Control in your browser, Google Analytics won't load.</li>
           <li><strong>Activity log</strong>: We keep our own record of what happens on the site: pages opened, typing sessions and games started, finished or left midway (with their results), sign-ins and shares, with the time, approximate location (city and country), device type, browser and the site you came from. A random identifier in a cookie (<code>vid</code>) connects one browser's visits; if you sign in, they're linked to your account. Only the site's admins can see this log, it's used to understand and improve the site, and it's deleted after a year. It isn't collected if your browser sends Global Privacy Control.</li>
+          <li><strong>Feedback</strong>: If you send us feedback, we keep your message, rating and the email you chose to leave (if any), with the page you sent it from and your device type. If you're signed in, it's linked to your account. Only the site's admins read it.</li>
         </ul>
 
         <h2>Ads</h2>
@@ -1307,6 +1405,7 @@
           <li><strong>תוצאות ותרגול</strong>: מהירות, דיוק, זמני הקשה לכל מקש ומילים שבהן טעיתם, כדי להציג לכם ניתוח ולבנות שיעורים מותאמים אישית. אורחים: הנתונים נשמרים רק בדפדפן שלכם.</li>
           <li><strong>סטטיסטיקות שימוש</strong>: אנו משתמשים ב־Google Analytics כדי להבין כמה אנשים מבקרים באתר, אילו דפים נצפים ומאיפה מגיעים. Google Analytics משתמש בקובצי Cookie ואוסף מידע כמו סוג המכשיר, הדפדפן, מיקום משוער וכתובת ה־IP (מקוצרת). אפשר לקרוא על <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">האופן שבו Google משתמשת במידע</a> ולהתקין את <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener">תוסף הביטול של Google Analytics</a>. אם הפעלתם בדפדפן Global Privacy Control, Google Analytics לא ייטען.</li>
           <li><strong>יומן פעילות</strong>: אנו שומרים רישום משלנו של מה שקורה באתר: אילו דפים נפתחו, אימונים ומשחקים שהתחילו, הסתיימו או נעזבו באמצע (עם התוצאות), התחברויות ושיתופים, יחד עם השעה, מיקום משוער (עיר ומדינה), סוג המכשיר, הדפדפן והאתר שממנו הגעתם. מזהה אקראי בקובץ Cookie (<code>vid</code>) מקשר בין הביקורים מאותו דפדפן, ואם תתחברו הם יקושרו לחשבון שלכם. רק מנהלי האתר רואים את היומן, הוא משמש להבנת השימוש באתר ולשיפורו, והוא נמחק אחרי שנה. היומן לא נאסף אם הדפדפן שלכם שולח Global Privacy Control.</li>
+          <li><strong>משוב</strong>: אם תשלחו לנו משוב, נשמור את ההודעה, הדירוג והאימייל שבחרתם להשאיר (אם השארתם), יחד עם הדף שממנו נשלח וסוג המכשיר. אם אתם מחוברים, המשוב יקושר לחשבון שלכם. רק מנהלי האתר קוראים אותו.</li>
         </ul>
 
         <h2>פרסומות</h2>
