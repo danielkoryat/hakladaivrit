@@ -249,7 +249,7 @@ async function adminStats(env, days, cfg) {
   };
   const now = Date.now();
   const since = dayStart(now - (days - 1) * 86400000);
-  const [kinds, signupRows, activityRows, total, fresh, active, recent] = await env.DB.batch([
+  const [kinds, signupRows, activityRows, total, fresh, active, recent, visitHours] = await env.DB.batch([
     env.DB.prepare('SELECT kind, COUNT(*) AS n FROM results WHERE at >= ?1 GROUP BY kind').bind(since),
     env.DB.prepare('SELECT created_at FROM users WHERE created_at >= ?1').bind(since),
     env.DB.prepare('SELECT at, user_id FROM results WHERE at >= ?1 ORDER BY at DESC LIMIT 20000').bind(since),
@@ -261,7 +261,22 @@ async function adminStats(env, days, cfg) {
                       (SELECT MAX(r.at) FROM results r WHERE r.user_id = u.id) AS lastActive,
                       (SELECT ROUND(MAX(r.wpm)) FROM results r WHERE r.user_id = u.id AND r.kind = 'test') AS bestWpm
                     FROM users u ORDER BY u.created_at DESC LIMIT 25`),
+    // Everyone (signed in or not, bots left out), one row per person per hour.
+    env.DB.prepare(`SELECT e.visitor_id AS vid, e.at / 3600000 AS h, MAX(e.type = 'finish') AS f
+                    FROM events e JOIN visitors v ON v.id = e.visitor_id
+                    WHERE e.at >= ?1 AND v.bot = 0 GROUP BY e.visitor_id, h LIMIT 50000`).bind(since),
   ]);
+  const byVisitor = new Map(); // vid -> { days: Set, finished }
+  const visitorsPerDay = {};
+  visitHours.results.forEach(r => {
+    const d = dayOf(r.h * 3600000);
+    const p = byVisitor.get(r.vid) || byVisitor.set(r.vid, { days: new Set(), finished: false }).get(r.vid);
+    p.days.add(d);
+    if (r.f) p.finished = true;
+    (visitorsPerDay[d] = visitorsPerDay[d] || new Set()).add(r.vid);
+  });
+  const visitors = { total: byVisitor.size, finished: 0, returning: 0 };
+  byVisitor.forEach(p => { if (p.finished) visitors.finished++; if (p.days.size > 1) visitors.returning++; });
   const finishes = {};
   kinds.results.forEach(r => { finishes[r.kind] = r.n; });
   const signups = {}, activity = {}, perDay = {};
@@ -274,10 +289,10 @@ async function adminStats(env, days, cfg) {
   const daily = [];
   for (let i = days - 1; i >= 0; i--) {
     const d = dayOf(now - i * 86400000);
-    daily.push({ day: d, signups: signups[d] || 0, results: activity[d] || 0, activeUsers: perDay[d] ? perDay[d].size : 0 });
+    daily.push({ day: d, signups: signups[d] || 0, results: activity[d] || 0, activeUsers: perDay[d] ? perDay[d].size : 0, visitors: visitorsPerDay[d] ? visitorsPerDay[d].size : 0 });
   }
   return {
-    days, gaId: cfg.gaId, finishes, daily,
+    days, gaId: cfg.gaId, finishes, daily, visitors,
     users: { total: total.results[0].n, new: fresh.results[0].n, active: active.results[0].n },
     recentUsers: recent.results,
   };
@@ -302,8 +317,21 @@ function visitorInfo(request) {
     country: cf.country || null,
     city: clip(cf.city, 80),
     lang: clip((request.headers.get('Accept-Language') || '').split(/[,;]/)[0].trim(), 20),
+    asn: Number(cf.asn) || null,
   };
 }
+
+// Cloud and hosting networks. People don't browse from them; automated browsers do.
+const HOSTING_ASNS = new Set([
+  15169, 396982, 19527,          // Google, Google Cloud
+  16509, 14618, 8987,            // Amazon AWS
+  8075, 8068,                    // Microsoft Azure
+  14061, 16276, 24940, 63949,    // DigitalOcean, OVH, Hetzner, Linode (Akamai)
+  20473, 45102, 132203, 31898,   // Vultr, Alibaba Cloud, Tencent Cloud, Oracle Cloud
+  9009, 212238, 36352, 51167,    // M247, Datacamp, ColoCrossing, Contabo
+]);
+// A visitor counts as automated when the browser sends no language or the request comes from a hosting network.
+const isBotVisit = v => !v.lang || HOSTING_ASNS.has(v.asn);
 
 // events: [{ at, type, path, data (JSON string or null) }]
 async function logEvents(request, env, cfg, events, referrer) {
@@ -316,12 +344,12 @@ async function logEvents(request, env, cfg, events, referrer) {
   const uid = user ? user.id : null;
   const now = Date.now();
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO visitors (id, user_id, first_seen, last_seen, referrer, country, city, device, browser, os, lang)
-                    VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+    env.DB.prepare(`INSERT INTO visitors (id, user_id, first_seen, last_seen, referrer, country, city, device, browser, os, lang, asn, bot)
+                    VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
                     ON CONFLICT(id) DO UPDATE SET user_id = COALESCE(excluded.user_id, visitors.user_id), last_seen = excluded.last_seen,
                       country = excluded.country, city = excluded.city, device = excluded.device, browser = excluded.browser,
-                      os = excluded.os, lang = excluded.lang`)
-      .bind(vid, uid, now, clip(referrer, 300), v.country, v.city, v.device, v.browser, v.os, v.lang),
+                      os = excluded.os, lang = excluded.lang, asn = excluded.asn, bot = excluded.bot`)
+      .bind(vid, uid, now, clip(referrer, 300), v.country, v.city, v.device, v.browser, v.os, v.lang, v.asn, isBotVisit(v) ? 1 : 0),
     env.DB.prepare(`INSERT INTO events (visitor_id, user_id, at, type, path, data)
                     SELECT ?1, ?2, json_extract(value, '$.at'), json_extract(value, '$.type'), json_extract(value, '$.path'), json_extract(value, '$.data')
                     FROM json_each(?3)`).bind(vid, uid, JSON.stringify(events)),
@@ -374,7 +402,7 @@ const EVENT_ROWS = `SELECT e.visitor_id AS vid, COALESCE(e.user_id, v.user_id) A
 
 // Everyone who did something on one day, with their actions in order.
 async function activityDay(env, cfg, day) {
-  const { results } = await env.DB.prepare(`${EVENT_ROWS} WHERE e.at >= ?1 AND e.at < ?2 ORDER BY e.at, e.id LIMIT 20000`)
+  const { results } = await env.DB.prepare(`${EVENT_ROWS} WHERE e.at >= ?1 AND e.at < ?2 AND COALESCE(v.bot, 0) = 0 ORDER BY e.at, e.id LIMIT 20000`)
     .bind(dayStartAt(day, cfg.tz), dayStartAt(nextDay(day), cfg.tz)).all();
   const list = await people(env, results);
   list.sort((a, b) => b.events[b.events.length - 1].at - a.events[a.events.length - 1].at);
@@ -958,8 +986,8 @@ ${related.length ? `<h3>${L('עוד טקסטים', 'More texts')}: ${esc(meta.ca
       html: `<section class="page"><div class="lesson-head"><a class="back" href="/lessons">${L('כל השיעורים', 'All lessons')}</a>
 <div class="lesson-meta">${L(`שיעור ${l.id} מתוך ${meta.total}`, `Lesson ${l.id} of ${meta.total}`)} · ${esc(l.group)}</div><h1>${esc(l.title)}</h1><p>${esc(l.desc)}</p></div>
 <div class="page-info content"><h2>${L(`מה לומדים בשיעור ${l.id}`, `What you learn in lesson ${l.id}`)}</h2>
-<p>${L(`השיעור שייך לפרק "${esc(l.group)}" בקורס של ${meta.total} שיעורים. לשלושה כוכבים צריך דיוק של 97% ומעלה ולפחות ${l.target} מילים לדקה.`,
-    `This lesson is part of "${esc(l.group)}" in a course of ${meta.total} lessons. For three stars you need at least 97% accuracy and ${l.target} words per minute.`)}</p>
+<p>${L(`השיעור שייך לפרק "${esc(l.group)}" בקורס של ${meta.total} שיעורים. לשלושה כוכבים צריך דיוק של 96% ומעלה ולפחות ${l.target} מילים לדקה.`,
+    `This lesson is part of "${esc(l.group)}" in a course of ${meta.total} lessons. For three stars you need at least 96% accuracy and ${l.target} words per minute.`)}</p>
 ${keys ? `<h3>${L('המקשים החדשים', 'New keys')}</h3><div class="table-wrap"><table><thead><tr><th>${L('מקש', 'Key')}</th><th>${L('אצבע', 'Finger')}</th><th>${L('שורה', 'Row')}</th>${L('<th>המקש באנגלית</th>', '')}</tr></thead><tbody>${keys}</tbody></table></div>` : ''}
 ${letters.length ? `<p>${L('האותיות שלמדתם עד עכשיו', 'Letters you know so far')} (${letters.length}): ${letters.map(esc).join(' ')}</p>` : ''}
 <h3>${L('השיעורים הסמוכים', 'Nearby lessons')}</h3><ul>${prev ? `<li>${L('השיעור הקודם', 'Previous lesson')}: ${link(prev)}</li>` : ''}${next ? `<li>${L('השיעור הבא', 'Next lesson')}: ${link(next)}</li>` : ''}
@@ -1026,6 +1054,18 @@ async function llmsTxt(env, url, origin) {
 - חינם לגמרי, בעברית, עובד בכל דפדפן במחשב עם מקלדת פיזית.
 - פריסת המקלדת העברית התקנית. עובד גם כשהמחשב מוגדר לאנגלית, כי האתר מזהה את המיקום הפיזי של המקש.
 - מודד מילים לדקה (WPM), תווים לדקה (CPM) ודיוק, ומנתח דיוק ומהירות לכל מקש, אצבע ושורה.
+
+## למי האתר מתאים
+- מתחילים שרוצים ללמוד הקלדה עיוורת בעברית מאפס, בלי להוריד תוכנה ובלי לשלם: [השיעורים](${origin}/lessons) מתחילים משורת הבית, וכל שיעור לוקח דקה או שתיים.
+- ילדים ותלמידים: [משחק הבלונים](${origin}/game) מלמד איפה כל אות במקלדת, ומתאים לשיעורי מחשבים ולתרגול בבית.
+- מי שרוצה לבדוק כמה מהר הוא מקליד בעברית: [מבחן ההקלדה](${origin}/test) נותן מילים לדקה, דיוק ורשימת מקשים לשיפור.
+- דוברי עברית שרוצים ללמוד הקלדה עיוורת באנגלית עם הסברים בעברית: [הקלדה באנגלית](${origin}/english).
+- מי שכבר מקליד ורוצה להשתפר: [התרגול החכם](${origin}/practice) בונה תרגילים מהמקשים והמילים שבהם הוא טועה.
+
+## שאלות נפוצות
+- איפה אפשר ללמוד הקלדה עיוורת בעברית בחינם? באתר הזה, ${origin}, בלי הרשמה ובלי התקנה.
+- כמה זמן לוקח ללמוד הקלדה עיוורת? עם 15 עד 20 דקות תרגול ביום, רוב האנשים מכירים את כל המקשים אחרי שבוע או שבועיים, ומגיעים למהירות ההקלדה הקודמת שלהם אחרי שלושה או ארבעה שבועות. פירוט ב[מדריך](${origin}/guide).
+- איך בודקים מהירות הקלדה בעברית? ב[מבחן ההקלדה](${origin}/test), לפי זמן (15 עד 120 שניות), מספר מילים או ציטוט.
 
 ## עמודים עיקריים
 - [דף הבית](${origin}/): מה זו הקלדה עיוורת ולמה כדאי ללמוד אותה.

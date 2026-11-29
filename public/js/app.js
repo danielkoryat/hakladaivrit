@@ -487,11 +487,13 @@
     function finish(s, tp) {
       const wpm = Math.round(s.wpm);
       const acc = Math.round(s.acc);
-      const stars = acc >= 97 && wpm >= target ? 3 : acc >= 92 ? 2 : 1;
+      // Beginners kept repeating lesson 1 at 88–94% accuracy, chasing stars, instead of moving
+      // on. Two stars come easier, and every result says it's fine to continue.
+      const stars = acc >= 96 && wpm >= target ? 3 : acc >= 88 ? 2 : 1;
       const { reward } = save(tp, stars);
       const note = stars === 3 ? tr('מעולה! עברתם את השיעור בהצטיינות.', 'Excellent! You completed the lesson perfectly.')
-        : stars === 2 ? tr(`יפה מאוד. לשלושה כוכבים: דיוק של 97% ומעלה ולפחות ${target} מילים לדקה.`, `Very good. For three stars: 97% accuracy or higher and at least ${target} words per minute.`)
-        : tr('סיימתם את השיעור! נסו שוב והתמקדו בדיוק, לאט ובטוח.', 'You completed the lesson! Try again and focus on accuracy—slow and steady.');
+        : stars === 2 ? tr(`יפה מאוד! אפשר להמשיך לשיעור הבא. (לשלושה כוכבים: דיוק של 96% ומעלה ולפחות ${target} מילים לדקה.)`, `Very good! You can go on to the next lesson. (For three stars: 96% accuracy or higher and at least ${target} words per minute.)`)
+        : tr('סיימתם את השיעור! אפשר להמשיך הלאה, או לחזור עליו לאט ובטוח כדי לשפר את הדיוק.', 'You completed the lesson! You can move on, or repeat it slowly to improve your accuracy.');
       $('#stage').hidden = true;
       const r = $('#result');
       r.hidden = false;
@@ -515,8 +517,10 @@
           <button class="btn" id="again">${ICON.restart} ${tr('שוב', 'Again')}</button>
           <a class="btn ghost" href="/lessons">${tr('כל השיעורים', 'All lessons')}</a>
         </div>
+        ${!Account.user && Account.online ? `<p class="save-note">${tr('ההתקדמות שלכם שמורה רק בדפדפן הזה. ', 'Your progress is saved only in this browser. ')}<button class="link-btn" id="lesson-login">${tr('התחברו עם Google כדי לשמור אותה בכל מחשב', 'Sign in with Google to keep it on any computer')}</button></p>` : ''}
         ${Ads.slot('results')}`;
       Ads.fill(r);
+      if ($('#lesson-login')) $('#lesson-login').onclick = () => openAuth();
       $('#result .actions').append(Share.button(() => ({
         title,
         big: wpm,
@@ -576,7 +580,7 @@
     return `
       <div class="page-info content">
         <h2>${tr(`מה לומדים בשיעור ${lesson.id}`, `What you learn in lesson ${lesson.id}`)}</h2>
-        <p>${SITE_LANG === 'en' ? `This lesson is part of "${esc(lesson.group)}" in the course of ${LESSONS.length} lessons. For three stars, you need 97% accuracy or higher and at least ${lesson.target} words per minute.` : `השיעור שייך לפרק "${esc(lesson.group)}" בקורס של ${LESSONS.length} שיעורים. לשלושה כוכבים צריך דיוק של 97% ומעלה ולפחות ${lesson.target} מילים לדקה.`}</p>
+        <p>${SITE_LANG === 'en' ? `This lesson is part of "${esc(lesson.group)}" in the course of ${LESSONS.length} lessons. For three stars, you need 96% accuracy or higher and at least ${lesson.target} words per minute.` : `השיעור שייך לפרק "${esc(lesson.group)}" בקורס של ${LESSONS.length} שיעורים. לשלושה כוכבים צריך דיוק של 96% ומעלה ולפחות ${lesson.target} מילים לדקה.`}</p>
         ${keys ? `<h3>${SITE_LANG === 'en' ? 'New keys' : 'המקשים החדשים'}</h3>
         <div class="table-wrap"><table>
           <thead><tr><th>${SITE_LANG === 'en' ? 'Key' : 'מקש'}</th><th>${SITE_LANG === 'en' ? 'Finger' : 'אצבע'}</th><th>${SITE_LANG === 'en' ? 'Row' : 'שורה'}</th>${LANG === 'en' || SITE_LANG === 'en' ? '' : `<th>${tr('המקש באנגלית', 'English key')}</th>`}</tr></thead>
@@ -1146,6 +1150,18 @@
         </div>
 
         <div class="tiles">
+          ${tile(tr('אנשים שביקרו', 'People who visited'), n(s.visitors.total), tr(`ב־${days} הימים האחרונים, בלי בוטים`, `last ${days} days, bots left out`))}
+          ${tile(tr('השלימו אימון', 'Finished a session'), n(s.visitors.finished), s.visitors.total ? `${Math.round(s.visitors.finished / s.visitors.total * 100)}% ${tr('מהמבקרים', 'of visitors')}` : '')}
+          ${tile(tr('חזרו ביום אחר', 'Came back another day'), n(s.visitors.returning), s.visitors.total ? `${Math.round(s.visitors.returning / s.visitors.total * 100)}% ${tr('מהמבקרים', 'of visitors')}` : '')}
+        </div>
+
+        <div class="panel">
+          <h2>${tr('אנשים ביום', 'People per day')}</h2>
+          <p class="panel-sub">${tr(`כל המבקרים, מחוברים ואורחים, בלי בוטים · ${days} הימים האחרונים`, `All visitors, signed in or not, bots left out · last ${days} days`)}</p>
+          <div class="chart" id="admin-visitors-chart"></div>
+        </div>
+
+        <div class="tiles">
           ${tile(SITE_LANG === 'en' ? 'Registered users' : 'משתמשים רשומים', n(s.users.total), SITE_LANG === 'en' ? 'Total' : 'סך הכול')}
           ${tile(SITE_LANG === 'en' ? 'New signups' : 'הרשמות חדשות', n(s.users.new), SITE_LANG === 'en' ? `last ${days} days` : `ב־${days} הימים האחרונים`)}
           ${tile(SITE_LANG === 'en' ? 'Active users' : 'משתמשים פעילים', n(s.users.active), SITE_LANG === 'en' ? 'Completed at least one session' : 'השלימו לפחות אימון אחד')}
@@ -1179,6 +1195,13 @@
           ]), SITE_LANG === 'en' ? 'No registered users yet' : 'עדיין אין משתמשים רשומים')}
         </div>`;
 
+      lineChart($('#admin-visitors-chart'), s.daily, {
+        value: d => d.visitors,
+        label: d => fmtDay(d.day),
+        tipTitle: d => tr(`${n(d.visitors)} אנשים`, `${n(d.visitors)} people`),
+        tipSub: d => fmtDay(d.day),
+        aria: pts => tr(`גרף מבקרים ב־${pts.length} הימים האחרונים`, `Visitors chart for the last ${pts.length} days`),
+      });
       lineChart($('#admin-chart'), s.daily, {
         value: d => d.activeUsers,
         label: d => fmtDay(d.day),

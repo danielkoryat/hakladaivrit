@@ -141,8 +141,8 @@ A lesson earns stars:
 
 | Stars | Rule |
 | --- | --- |
-| 3 | accuracy of at least 97% and at least the lesson's target speed |
-| 2 | accuracy of at least 92% |
+| 3 | accuracy of at least 96% and at least the lesson's target speed |
+| 2 | accuracy of at least 88% |
 | 1 | the lesson was completed |
 
 Lesson progress is stored by `pid`: 200 + id for Hebrew and 300 + id for English. The earlier
@@ -160,7 +160,7 @@ against the paper itself (abstract or full text), and each row says what the sit
 | Finding | Source | How the site uses it |
 | --- | --- | --- |
 | Skilled typing works on two levels: an outer loop that handles whole words and an inner loop that turns each word into keystrokes. | Logan & Crump (2011), "Hierarchical control of cognitive processes: the case for skilled typewriting", *Psychology of Learning and Motivation* 54. [PDF](http://www.psy.vanderbilt.edu/faculty/logan/logan%20crump%20psych%20learn%20mot%202011.pdf) | Real words from the first lessons (`LESSON_WORDS`), so words become single units early. |
-| Typists can trade speed for accuracy, but most of the trade-off happens at the keystroke level, and pushing for speed costs many errors. | Yamaguchi, Crump & Logan (2013), "Speed–accuracy trade-off in skilled typewriting", *J. Exp. Psychology: Human Perception and Performance* 39(3). [doi:10.1037/a0030512](https://doi.org/10.1037/a0030512) | Accuracy first: letter lessons stop on every mistake, and 3 stars need 97% accuracy. |
+| Typists can trade speed for accuracy, but most of the trade-off happens at the keystroke level, and pushing for speed costs many errors. | Yamaguchi, Crump & Logan (2013), "Speed–accuracy trade-off in skilled typewriting", *J. Exp. Psychology: Human Perception and Performance* 39(3). [doi:10.1037/a0030512](https://doi.org/10.1037/a0030512) | Accuracy first: letter lessons stop on every mistake, and 3 stars need 96% accuracy. |
 | Self-taught typists can be as fast as touch typists. The three predictors of speed are a consistent finger for each letter, preparing upcoming keystrokes, and little hand movement. | Feit, Weir & Oulasvirta (2016), "How we type: Movement strategies and performance in everyday typing", CHI 2016. [Project page](https://userinterfaces.aalto.fi/how-we-type/) | Each new key is drilled from the home key of its own finger (`חוח` for ו), and the hint names the finger for every key. |
 | Pairs of letters typed by different hands or fingers predict typing speed; overlapping key presses (rollover) are common among fast typists. | Dhakal, Feit, Kristensson & Oulasvirta (2018), "Observations on typing from 136 million keystrokes", CHI 2018. [doi:10.1145/3173574.3174220](https://doi.org/10.1145/3173574.3174220) | Drills pair keys of the two hands (כ with ח), and lessons move to real words, which are full of common letter pairs. |
 | Success in touch-typing training does not ensure its use afterwards: learners go back to looking at the keys because it gives better results in the moment. A secondary task with signals on the screen made looking at the screen worth more and helped trainees keep and maintain the skill. | Yechiam, Erev, Yehene & Gopher (2003), "Melioration and the transition from touch-typing training to everyday use", *Human Factors* 45(4). Technion. [doi:10.1518/hfes.45.4.671.27085](https://doi.org/10.1518/hfes.45.4.671.27085) | Blind mode hides the on-screen keyboard. |

@@ -147,7 +147,9 @@ function letterLessonText(lesson, idx) {
     const mix = [...new Set([...newLetters, ...anchors])];
     for (let i = 0; i < 4; i++) parts.push(pseudoWord(mix, newLetters, 3 + rand(2)));
   }
-  return practiceWords(allowed, focus, lesson.review ? 230 : 160, parts).join(' ');
+  // Short enough that a beginner finishes in about a minute and a half: longer lessons made
+  // first-time learners give up or restart midway.
+  return practiceWords(allowed, focus, lesson.review ? 180 : 100, parts).join(' ');
 }
 
 // About `chars` characters of words typed only with `allowed` letters: mostly real words with
