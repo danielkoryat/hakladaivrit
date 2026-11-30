@@ -7,16 +7,16 @@ const SITE_LANG = /^\/en(\/|$)/.test(location.pathname) ? 'en' : 'he';
 const tr = (he, en) => (SITE_LANG === 'en' ? en : he);
 
 // ---------- Typing language ----------
-// The Hebrew site teaches Hebrew by default; visitors can switch the exercises to English.
+// The Hebrew site teaches Hebrew by default; visitors can switch the exercises to English with
+// the switch in the header, which is remembered. A link with ?lang=en (a friend's English test
+// challenge) opens that one page in English without changing the visitor's choice.
 // The choice is read once at load (switching reloads the page), so every other
 // script simply sees Hebrew or English data.
 const LANG = (() => {
   if (SITE_LANG === 'en') return 'en';
-  try {
-    const q = new URLSearchParams(location.search).get('lang');
-    if (q === 'en' || q === 'he') localStorage.setItem('hebtype.lang', JSON.stringify(q));
-    return JSON.parse(localStorage.getItem('hebtype.lang')) === 'en' ? 'en' : 'he';
-  } catch { return 'he'; }
+  const q = new URLSearchParams(location.search).get('lang');
+  if (q === 'en' || q === 'he') return q;
+  try { return JSON.parse(localStorage.getItem('hebtype.lang')) === 'en' ? 'en' : 'he'; } catch { return 'he'; }
 })();
 document.documentElement.dataset.lang = LANG;
 

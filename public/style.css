@@ -1310,3 +1310,8 @@ details p { margin: .6rem 0 0 !important; color: var(--c-sub-alt); }
   .rt-row { grid-template-columns: 5.5rem 1fr 3.6rem 1.6rem; gap: .5rem; font-size: .9rem; }
   .vk-text { font-size: 1.3rem !important; }
 }
+
+/* ---------- Language notice (app.js, languageNotice) ---------- */
+.site-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem .9rem; background: var(--c-sub); border-radius: var(--radius); padding: .55rem 1rem; margin-bottom: 1rem; font-size: .92rem; color: var(--c-sub-alt); }
+.site-note b { color: var(--c-text); }
+.site-note-close { width: 1.8rem; height: 1.8rem; font-size: 1.2rem; line-height: 1; }

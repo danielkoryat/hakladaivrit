@@ -1487,6 +1487,33 @@
     location.replace(u);
   });
 
+  // ---------- Language notices (Hebrew site) ----------
+  // Practising in English is easy to switch on by accident, so it is always visible with a way
+  // back. Visitors who seem to be abroad with no Hebrew in their browser (data-suggest-en, set by
+  // the Worker) are offered the English site; nobody is moved there automatically.
+  (function languageNotice() {
+    if (SITE_LANG !== 'he') return;
+    const box = document.createElement('div');
+    box.className = 'site-note';
+    if (LANG === 'en') {
+      box.innerHTML = `<span>התרגול עכשיו <b>באנגלית</b>.</span> <button class="link-btn" type="button">חזרה לתרגול בעברית</button>`;
+      $('button', box).onclick = () => {
+        Store.set('lang', 'he');
+        const u = new URL(location.href);
+        u.searchParams.delete('lang');
+        location.replace(u);
+      };
+    } else if (document.documentElement.dataset.suggestEn && !Store.get('enOfferClosed', false)) {
+      box.lang = 'en';
+      box.dir = 'ltr';
+      box.innerHTML = `<span>This site teaches typing in Hebrew. Want to practise English typing?</span>
+        <a href="/en?site=en" data-site>Go to the English site</a>
+        <button class="icon-btn site-note-close" type="button" aria-label="Close">×</button>`;
+      $('.site-note-close', box).onclick = () => { Store.set('enOfferClosed', true); box.remove(); };
+    } else return;
+    $('#view').before(box);
+  })();
+
   // ---------- Theme ----------
   const THEME_COLORS = { light: '#fbf8f3', dark: '#15141f' };
   $('meta[name="theme-color"]').content = THEME_COLORS[document.documentElement.dataset.theme] || THEME_COLORS.dark;

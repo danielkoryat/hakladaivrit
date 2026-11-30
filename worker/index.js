@@ -1081,7 +1081,7 @@ function alternates(meta, origin) {
   const he = `${origin}${meta.local}`;
   const en = `${origin}/en${meta.local === '/' ? '' : meta.local}`;
   return `  <link rel="alternate" hreflang="he" href="${attr(he)}">\n  <link rel="alternate" hreflang="en" href="${attr(en)}">\n` +
-    `  <link rel="alternate" hreflang="x-default" href="${attr(en)}">\n`;
+    `  <link rel="alternate" hreflang="x-default" href="${attr(he)}">\n`;
 }
 
 function withMeta(html, meta, origin, body) {
@@ -1200,10 +1200,11 @@ const SECURITY_HEADERS = {
 };
 
 // ---------- Which site a visitor sees ----------
-// Visitors outside Israel who open a Hebrew page go to the same page on the English site, unless
-// they chose Hebrew (the "site" cookie, set by the language link in the footer), their browser
-// asks for Hebrew, or they are signed in as an admin. Search engines and link previews are never redirected, so they keep seeing
-// both sites, and hreflang tells them the pages are translations of each other.
+// Hebrew is the default for everyone. Nobody is sent to the English site because of where they
+// seem to be: VPNs, work networks and privacy relays make Israelis look as if they were abroad.
+// The English site opens only when someone goes to /en, or chose it with the language link in
+// the footer (the "site" cookie). A visitor who seems to be abroad and whose browser doesn't ask
+// for Hebrew at all only gets a small offer to switch (data-suggest-en, shown by app.js).
 const CRAWLER_UA = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|whatsapp|telegram|discord|lighthouse|pagespeed|inspectiontool|headless/i;
 const cookie = (request, name) => (new RegExp(`(?:^|;\\s*)${name}=([^;]*)`).exec(request.headers.get('Cookie') || '') || [])[1];
 const redirect = (location, headers = {}) => new Response(null, { status: 302, headers: { Location: location, 'Cache-Control': 'no-store', ...headers } });
@@ -1215,18 +1216,21 @@ function englishFor(meta) {
   return '/en';
 }
 
-async function siteRedirect(request, env, cfg, url, meta) {
+function siteRedirect(request, url, meta) {
   if (meta.lang !== 'he' || request.method !== 'GET') return null;
-  const chosen = cookie(request, 'site');
   const ua = request.headers.get('User-Agent') || '';
-  if (chosen === 'he' || !ua || CRAWLER_UA.test(ua)) return null;
-  if (chosen !== 'en') {
-    const country = request.cf && request.cf.country;
-    if (!country || country === 'IL' || /^(he|iw)\b/i.test(request.headers.get('Accept-Language') || '')) return null;
-    const user = await currentUser(request, env);
-    if (user && cfg.admins.has(String(user.email).toLowerCase())) return null;
-  }
+  if (cookie(request, 'site') !== 'en' || !ua || CRAWLER_UA.test(ua)) return null;
   return redirect(englishFor(meta) + url.search);
+}
+
+// Offer the English site (never switch to it) when the visitor seems to be abroad and none of
+// the languages their browser asks for is Hebrew.
+function suggestEnglish(request, meta) {
+  if (meta.lang !== 'he' || cookie(request, 'site')) return false;
+  const country = request.cf && request.cf.country;
+  if (!country || country === 'IL') return false;
+  if (/(^|,)\s*(he|iw)\b/i.test(request.headers.get('Accept-Language') || '')) return false;
+  return !CRAWLER_UA.test(request.headers.get('User-Agent') || '');
 }
 
 // A shared result link (?c=52&n=Dana, made by public/js/share.js) shows the score in the
@@ -1254,6 +1258,7 @@ async function servePage(request, env, cfg, meta) {
   const asset = await env.ASSETS.fetch(new Request(url.origin + (meta.lang === 'en' ? '/en/' : '/'), { headers: request.headers }));
   if (!asset.ok) return asset;
   let html = withMeta(await asset.text(), meta, siteOrigin(url), await pageBody(env, url, meta));
+  if (suggestEnglish(request, meta)) html = html.replace('<html ', '<html data-suggest-en="1" ');
   let nonce = null;
   if (cfg.adsClient) {
     nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
@@ -1312,7 +1317,7 @@ export default {
       // The Hebrew page about learning English typing has no English twin.
       if (url.pathname === '/en/english') return Response.redirect(`${url.origin}/en`, 301);
       const meta = await pageMeta(env, url);
-      if (meta) return await siteRedirect(request, env, cfg, url, meta) || await servePage(request, env, cfg, meta);
+      if (meta) return siteRedirect(request, url, meta) || await servePage(request, env, cfg, meta);
       return env.ASSETS.fetch(request); // unknown pages get public/404.html with status 404
     } catch (e) {
       if (!e.status) console.error(e);

@@ -307,17 +307,20 @@ and teaches only English typing.
   `public/content/en/`, the text library is `public/data/texts-en.json`, and the English lessons'
   English text is `EN_LESSONS_EN` in `data-en.js`.
 - **Search engines:** pages that exist on both sites link to each other with `hreflang`
-  (`x-default` is English), and the sitemap lists both sites.
-- **Who sees which site:** a visitor outside Israel who opens a Hebrew page is redirected to the
-  same page on the English site, unless their browser asks for Hebrew, they are signed in as an
-  admin (`ADMIN_EMAILS`), or they chose Hebrew with the language link in the footer
-  (`?site=he` / `?site=en`, kept in a `site` cookie for a year).
-  Search engines and link-preview bots are never redirected, so both sites stay indexed.
+  (`x-default` is Hebrew), and the sitemap lists both sites.
+- **Who sees which site:** Hebrew is the default for everyone, and nobody is moved to the English
+  site because of where they seem to be (VPNs, work networks and privacy relays make many Israelis
+  look as if they were abroad). The English site opens only at `/en`, or after choosing it with the
+  language link in the footer (`?site=en` / `?site=he`, kept in a `site` cookie for a year). A
+  visitor who seems to be abroad and whose browser doesn't ask for Hebrew in any of its languages
+  sees a small offer to switch, which can be closed.
 
 ## Typing language
 
 Hebrew is the default on the Hebrew site. A switch in the header changes the practised language to English. The
-choice is saved in the browser and read once when the page loads, and switching reloads the page.
+choice is saved in the browser and read once when the page loads, and switching reloads the page. While
+English is on, a notice under the header says so and switches back to Hebrew. A `?lang=en` link
+(an English test challenge) opens that page in English without changing the saved choice.
 Before any feature runs, `public/js/data-en.js` swaps the shared data (keyboard characters, word
 list, sentences, quotes and lessons), so the rest of the code works the same in both languages.
 Links with `?lang=en` open the site straight in English.
