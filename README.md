@@ -369,6 +369,41 @@ A finished test, lesson, text or game can be shared as a 1080 × 1080 image card
 (score, accuracy, level). It uses the Web Share API on phones, and on desktop offers WhatsApp,
 Facebook, X and Telegram links. The shared link is a challenge: `?c=<score>&n=<name>` makes the
 test page show "can you beat it?" with the friend's score, and a message if the visitor wins.
+When such a link is opened, the server puts the score into the link preview as well
+(`challengePreview` in `worker/index.js`), so WhatsApp and Facebook show "Dana typed 52 words per
+minute. Can you beat that?" instead of the page's usual title.
+
+## Typing race
+
+`/race` lets people race each other live on the same text (`public/js/race.js`, server in
+`worker/race.js`). Each room is a Cloudflare Durable Object named by a five-letter code, holding
+the players' WebSockets. The room keeps the clock: it sends the start time, players report how
+many characters they have typed, and the room works out everyone's speed and order and sends the
+standings about three times a second.
+
+- **Race with friends** (`/api/race/new`): a private room. The first player is the host, who
+  starts the race and can add up to 5 bots. After a race the host can start another in the same
+  room. Up to 8 players.
+- **Quick race** (`/api/race/quick`): a lobby object per language (`lobby-he`, `lobby-en`) hands
+  out the public room that is still open. The race starts 12 seconds after the first player
+  joins, and bots fill it up to three racers.
+- Texts are three or four everyday sentences from `SENTENCES` / `EN_SENTENCES`, picked by the
+  worker when the room is made. Typing is strict, as in the lessons: a wrong key doesn't advance.
+- Bots are always marked 🤖, each with a steady speed between 18 and 68 WPM.
+- Progress faster than 220 WPM is not believed, and a race ends after 3 minutes. Rooms keep
+  their settings in Durable Object storage for an hour; idle connections close after 30 minutes.
+  Races are not saved to profiles or the leaderboard.
+
+## Tools
+
+Two small tools for people who arrive from search, both working only in the browser
+(`public/js/tools.js`). Both use the same key tables as the lessons (`KEY_ROWS`, `EN_KEYS`).
+
+- `/keyboard-converter` (Hebrew site): fixes text typed with the wrong keyboard language, by
+  replacing every character with the one on the same key in the other layout (`akuo` → `שלום`,
+  `יקךךם` → `hello`). Capital letters, from Caps Lock on the Hebrew layout, convert too.
+- `/virtual-keyboard` (both sites): an online Hebrew keyboard. The on-screen keys can be clicked,
+  and the computer's own keys type Hebrew by position even when Hebrew isn't installed.
 
 ## Security and privacy
 
@@ -399,6 +434,7 @@ test page show "can you beat it?" with the friend's score, and a message if the 
 | Path | What it contains |
 | --- | --- |
 | `worker/index.js` | page rendering, SEO, API, sign-in, leaderboard, security headers, sitemap, robots.txt, llms.txt |
+| `worker/race.js` | live race rooms (Durable Object) |
 | `lib/google-auth.js` | Google ID token verification |
 | `test/` | tests for the token verification |
 | `migrations/` | database schema |
@@ -419,6 +455,8 @@ test page show "can you beat it?" with the friend's score, and a message if the 
 | `public/js/texts.js` | text library and practice on your own text |
 | `public/js/leaderboard.js` | leaderboard page |
 | `public/js/progress.js` | progress over time: charts, practice calendar, weekly table |
+| `public/js/race.js` | typing race: lobby and live race room |
+| `public/js/tools.js` | keyboard-language converter and virtual Hebrew keyboard |
 | `public/js/app.js` | router, header and the remaining pages |
 | `public/content/*.html` | page texts shared by the server-rendered HTML and the app |
 | `public/data/texts.json` | the educational texts |

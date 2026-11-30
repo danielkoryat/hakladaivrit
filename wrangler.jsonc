@@ -12,9 +12,10 @@
     "run_worker_first": [
       "/api/*", "/", "/ads.txt", "/robots.txt", "/sitemap.xml", "/llms.txt",
       "/test", "/lessons", "/lesson/*", "/practice", "/guide", "/profile", "/admin", "/privacy", "/custom/*",
-      "/game", "/leaderboard", "/texts", "/texts/*", "/english", "/typing-speed", "/typing-for-kids", "/hebrew-keyboard", "/en", "/en/*",
+      "/game", "/leaderboard", "/texts", "/texts/*", "/english", "/typing-speed", "/typing-for-kids", "/hebrew-keyboard",
+      "/keyboard-converter", "/virtual-keyboard", "/race", "/race/*", "/en", "/en/*",
       "/test/", "/lessons/", "/practice/", "/guide/", "/profile/", "/admin/", "/privacy/", "/game/", "/leaderboard/", "/english/",
-      "/typing-speed/", "/typing-for-kids/", "/hebrew-keyboard/"
+      "/typing-speed/", "/typing-for-kids/", "/hebrew-keyboard/", "/keyboard-converter/", "/virtual-keyboard/"
     ],
     "not_found_handling": "404-page"
   },
@@ -29,6 +30,12 @@
       "migrations_dir": "migrations"
     }
   ],
+
+  // Live typing races: one Durable Object per race room (worker/race.js).
+  "durable_objects": {
+    "bindings": [{ "name": "RACE", "class_name": "Race" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Race"] }],
 
   // Your domain (must be in the same Cloudflare account). www redirects to the bare domain.
   "routes": [

@@ -7,6 +7,9 @@
 // json_each() in a few statements, and work per request stays small (10 ms CPU).
 
 import { verifyGoogleIdToken, GoogleAuthError } from '../lib/google-auth.js';
+import { Race, ROOM_CODE, newCode } from './race.js';
+
+export { Race };
 
 const SESSION_DAYS = 30;
 const MAX_BODY = 512 * 1024;
@@ -507,6 +510,29 @@ async function api(request, env, route, cfg) {
     return json(204, null);
   }
 
+  // ---------- Live races (worker/race.js) ----------
+  if ((route === '/race/new' || route === '/race/quick') && method === 'GET') {
+    if (!env.RACE) return json(404, { error: 'not available' });
+    if (rateLimited(`race:${request.headers.get('CF-Connecting-IP') || ''}`, 40)) return json(429, { error: 'יותר מדי בקשות' });
+    const lang = url.searchParams.get('lang') === 'en' ? 'en' : 'he';
+    const texts = await raceTexts(env, url.origin, lang);
+    if (route === '/race/quick') {
+      const r = await env.RACE.get(env.RACE.idFromName(`lobby-${lang}`)).fetch('https://race/quick', { method: 'POST', body: JSON.stringify({ lang, texts }) });
+      return json(200, await r.json());
+    }
+    const code = newCode();
+    await env.RACE.get(env.RACE.idFromName(code)).fetch('https://race/init', { method: 'POST', body: JSON.stringify({ lang, texts, public: false }) });
+    return json(200, { code });
+  }
+  const raceWs = /^\/race\/([a-z0-9]+)\/ws$/.exec(route);
+  if (raceWs && method === 'GET') {
+    if (!env.RACE || !ROOM_CODE.test(raceWs[1])) return json(404, { error: 'לא נמצא' });
+    if (request.headers.get('Upgrade') !== 'websocket') return json(426, { error: 'WebSocket only' });
+    const origin = request.headers.get('Origin');
+    if (origin && new URL(origin).host !== url.host) return json(403, { error: 'מקור לא מורשה' });
+    return env.RACE.get(env.RACE.idFromName(raceWs[1])).fetch(request);
+  }
+
   // Feedback form (footer). Guests can send it too; a guest may leave an email for a reply.
   if (route === '/feedback' && method === 'POST') {
     if (rateLimited(`fb:${request.headers.get('CF-Connecting-IP') || 'local'}`, 10)) return json(429, { error: 'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.' });
@@ -652,6 +678,21 @@ async function api(request, env, route, cfg) {
   return json(404, { error: 'לא נמצא' });
 }
 
+// Race texts: a few everyday sentences from the site's own lists (SENTENCES in data.js,
+// EN_SENTENCES in data-en.js), about 120 to 200 characters each, shuffled for every room.
+async function raceTexts(env, origin, lang) {
+  const src = await source(env, origin, lang === 'en' ? '/js/data-en.js' : '/js/data.js');
+  const sentences = strings(block(src, lang === 'en' ? 'EN_SENTENCES' : 'SENTENCES'));
+  const shuffled = () => sentences.map(s => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const texts = [];
+  for (let i = 0; i < 12; i++) {
+    let t = '';
+    for (const s of shuffled()) { if (t.length > 120) break; t = t ? `${t} ${s}` : s; }
+    texts.push(t);
+  }
+  return texts;
+}
+
 // ---------- Search engines: per-page titles, descriptions, sitemap ----------
 const SITE = 'הקלדה עיוורת';
 // Other names people search for the site by: the domain, in Latin letters and in Hebrew.
@@ -671,6 +712,14 @@ const PAGES = {
   '/hebrew-keyboard': { title: 'מקלדת עברית: איפה כל אות במקלדת ואיזו אצבע לוחצת | הקלדה עיוורת', priority: '0.8', crumb: 'המקלדת העברית',
     content: 'hebrew-keyboard', article: { headline: 'המקלדת העברית: איפה כל אות במקלדת', date: '2026-11-30' },
     desc: 'מפת המקלדת העברית התקנית: איפה כל אות, שורת הבית, איזו אצבע לוחצת על כל מקש, איפה האותיות הסופיות ואיך מוסיפים עברית ב־Windows, ב־Mac ובטלפון.' },
+  '/keyboard-converter': { title: 'המרת אנגלית לעברית: תיקון טקסט שהוקלד בשפה הלא נכונה | הקלדה עיוורת', priority: '0.8', crumb: 'המרת שפת מקלדת',
+    info: 'keyboard-converter', app: 'המרת שפת מקלדת',
+    desc: 'הקלדתם akuo במקום שלום? הדביקו את הטקסט והוא יומר מיד לעברית, או מעברית לאנגלית, לפי המקשים שנלחצו. חינם, בלי הרשמה, הטקסט לא נשלח לשום מקום.' },
+  '/virtual-keyboard': { title: 'מקלדת עברית וירטואלית: הקלדה בעברית אונליין | הקלדה עיוורת', priority: '0.8', crumb: 'מקלדת וירטואלית',
+    info: 'virtual-keyboard', app: 'מקלדת עברית וירטואלית',
+    desc: 'מקלדת עברית אונליין: מקלידים בעברית בלחיצה על המקשים או במקלדת של המחשב, גם בלי שעברית מותקנת, ומעתיקים את הטקסט. חינם ובלי התקנה.' },
+  '/race': { title: 'מרוץ הקלדה: מתחרים בהקלדה מול חברים בזמן אמת | הקלדה עיוורת', priority: '0.8', crumb: 'מרוץ הקלדה', info: 'race', app: 'מרוץ הקלדה',
+    desc: 'מרוץ הקלדה בעברית בזמן אמת: פותחים חדר, שולחים קישור לחברים ומתחרים מי מקליד הכי מהר את אותו הטקסט. אפשר גם להצטרף למרוץ מהיר. חינם ובלי הרשמה.' },
   '/test': { title: 'מבחן הקלדה בעברית: בדקו את מהירות ההקלדה שלכם | הקלדה עיוורת', priority: '0.9', crumb: 'מבחן הקלדה', info: 'test',
     desc: 'מבחן מהירות הקלדה חינמי בעברית לפי זמן, מספר מילים או ציטוט. קבלו מילים לדקה, תווים לדקה, דיוק ורשימה של המקשים שכדאי לשפר.' },
   '/lessons': { title: 'שיעורי הקלדה עיוורת בעברית: 25 שיעורים מדורגים | הקלדה עיוורת', priority: '0.9', crumb: 'שיעורים', info: 'lessons',
@@ -701,6 +750,11 @@ const PAGES_EN = {
   '/guide': { title: 'Touch Typing Guide: Finger Placement, Home Row and a Practice Plan | Hakladaivrit', priority: '0.9', crumb: 'Guide',
     content: 'guide', article: { headline: 'Touch typing guide', date: '2026-10-03' },
     desc: 'A complete guide to touch typing: which finger presses each key, the home row, posture, a practice plan and answers to common questions.' },
+  '/virtual-keyboard': { title: 'Hebrew Keyboard Online: Type in Hebrew Without Installing Anything | Hakladaivrit', priority: '0.8', crumb: 'Hebrew keyboard',
+    info: 'virtual-keyboard', app: 'Hebrew keyboard online',
+    desc: 'A free online Hebrew keyboard: click the keys or type on your own keyboard to write in Hebrew, even if Hebrew is not installed, then copy the text.' },
+  '/race': { title: 'Typing Race: Race Your Friends in Real Time | Hakladaivrit', priority: '0.8', crumb: 'Typing race', info: 'race', app: 'Typing race',
+    desc: 'A free real-time typing race: open a room, send the link to friends and see who types the same text fastest. Or jump into a quick race. No sign-up needed.' },
   '/test': { title: 'Typing Speed Test: Check Your WPM and Accuracy | Hakladaivrit', priority: '0.9', crumb: 'Typing test', info: 'test',
     desc: 'A free typing speed test by time, word count or quote. Get your words per minute, characters per minute, accuracy and the keys worth improving.' },
   '/lessons': { title: 'Touch Typing Lessons: 24 Step-by-Step Lessons | Hakladaivrit', priority: '0.9', crumb: 'Lessons', info: 'lessons',
@@ -828,6 +882,12 @@ async function pageMeta(env, url) {
       desc: L(`${t.intro} טקסט קצר על ${cat || 'נושא מעניין'} לתרגול הקלדה עיוורת בעברית.`, `${t.intro} A short text about ${(cat || 'an interesting topic').toLowerCase()} for touch typing practice.`),
     };
   }
+  if (/^\/race\/[a-z0-9]{5}$/.test(local)) {
+    return {
+      ...site, noindex: true, title: L('הוזמנתם למרוץ הקלדה! | הקלדה עיוורת', 'You are invited to a typing race! | Hakladaivrit'),
+      desc: L('לחצו על הקישור כדי להצטרף למרוץ ולגלות מי מקליד הכי מהר. חינם ובלי הרשמה.', 'Open the link to join the race and find out who types fastest. Free, no sign-up.'),
+    };
+  }
   if (/^\/custom\/[\w-]+$/.test(local)) return { ...site, title: L('שיעור אישי | הקלדה עיוורת', 'Personal Lesson | Hakladaivrit'), desc: L(HOME_DESC, HOME_DESC_EN), noindex: true };
   return null;
 }
@@ -898,6 +958,13 @@ function structuredData(meta, origin, body) {
       audience: { '@type': 'Audience', audienceType: meta.text.audience === 'kids' ? L('ילדים', 'Children') : L('כל הגילים', 'All ages') },
     });
   }
+  if (meta.app) {
+    graph.push({
+      '@type': 'WebApplication', name: meta.app, description: meta.desc, url: page, inLanguage: lang,
+      applicationCategory: local === '/race' ? 'GameApplication' : 'UtilitiesApplication', operatingSystem: 'Any',
+      browserRequirements: L('דפדפן מודרני', 'A modern browser'), isAccessibleForFree: true, offers: price, publisher: { '@id': org['@id'] },
+    });
+  }
   if (local === '/game') {
     graph.push({
       '@type': 'VideoGame', name: L('משחק הבלונים', 'Balloon typing game'), description: meta.desc, url: page, inLanguage: lang,
@@ -959,7 +1026,7 @@ ${Object.entries(data.categories).map(([k, name]) => `<h2>${esc(name)}</h2><ul>$
   }
   if (meta.info) {
     const html = await fragment(env, url, meta.info, lang);
-    return { html, ssr: meta.info };
+    return { html, ssr: meta.info, faq: faqFrom(html) };
   }
   if (meta.text) {
     // The same "about this text" box the page shows under the typing area (texts.js, viewText).
@@ -1022,8 +1089,8 @@ function withMeta(html, meta, origin, body) {
   html = html
     .replace(/<title>[^<]*<\/title>/, `<title>${attr(meta.title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${attr(meta.desc)}">`)
-    .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${attr(meta.title)}">`)
-    .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${attr(meta.desc)}">`)
+    .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${attr(meta.ogTitle || meta.title)}">`)
+    .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${attr(meta.ogDesc || meta.desc)}">`)
     .replace(/<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${attr(url)}">`);
   let head = `  <link rel="canonical" href="${attr(url)}">\n${alternates(meta, origin)}`;
   if (meta.noindex) head += '  <meta name="robots" content="noindex">\n';
@@ -1086,6 +1153,9 @@ async function llmsTxt(env, url, origin) {
 - [כמה מילים לדקה זה טוב](${origin}/typing-speed): מה זה מילים לדקה, טבלת מהירויות הקלדה (מתחילים, ממוצע, מהיר, מקצועי) ואיך עושים מבחן הקלדה אמין.
 - [הקלדה עיוורת לילדים](${origin}/typing-for-kids): מדריך להורים: מאיזה גיל מתחילים, כמה זמן לתרגל ביום, ואיך מתחילים עם המשחק והשיעורים.
 - [מבחן הקלדה בעברית](${origin}/test): מבחן מהירות לפי זמן, מספר מילים או ציטוט.
+- [מרוץ הקלדה](${origin}/race): מרוץ הקלדה בזמן אמת. פותחים חדר ושולחים קישור לחברים, או מצטרפים למרוץ מהיר עם מי שמחובר (בוטים מסומנים משלימים את המרוץ).
+- [מקלדת עברית וירטואלית](${origin}/virtual-keyboard): מקלידים בעברית בלחיצה על המקשים או במקלדת המחשב, גם בלי שעברית מותקנת, ומעתיקים את הטקסט.
+- [המרת אנגלית לעברית](${origin}/keyboard-converter): מתקן טקסט שהוקלד בשפה הלא נכונה (akuo ← שלום), בשני הכיוונים. ההמרה נעשית בדפדפן.
 - [שיעורי הקלדה](${origin}/lessons): קורס של ${all.length} שיעורים מדורגים.
 - [תרגול חכם](${origin}/practice): תרגול שמתמקד במקשים החלשים של המשתמש.
 - [משחק הבלונים](${origin}/game): משחק הקלדה לילדים. מפוצצים בלונים עם אותיות ומילים.
@@ -1159,8 +1229,28 @@ async function siteRedirect(request, env, cfg, url, meta) {
   return redirect(englishFor(meta) + url.search);
 }
 
+// A shared result link (?c=52&n=Dana, made by public/js/share.js) shows the score in the
+// WhatsApp or Facebook preview: "Dana typed 52 words per minute. Can you beat it?"
+function challengePreview(meta, url) {
+  const value = Number(url.searchParams.get('c'));
+  if (!Number.isInteger(value) || value <= 0 || value > 100000) return {};
+  const name = (url.searchParams.get('n') || '').replace(/[<>&"]/g, '').slice(0, 16).trim();
+  const { L } = meta;
+  const who = name || L('חבר/ה', 'A friend');
+  let what;
+  if (meta.local === '/test' || meta.text) what = L(`הקליד/ה ${value} מילים לדקה`, `typed ${value} words per minute`);
+  else if (meta.local === '/game') what = L(`השיג/ה ${value} נקודות במשחק הבלונים`, `scored ${value} points in the balloon game`);
+  else if (meta.local === '/race') what = L(`הקליד/ה ${value} מילים לדקה במרוץ הקלדה`, `typed ${value} words per minute in a typing race`);
+  else return {};
+  return {
+    ogTitle: L(`${who} ${what}. תצליחו לנצח?`, `${who} ${what}. Can you beat that?`),
+    ogDesc: meta.text ? L(`על הטקסט "${meta.text.title}". ${meta.desc}`, `On the text "${meta.text.title}". ${meta.desc}`) : meta.desc,
+  };
+}
+
 async function servePage(request, env, cfg, meta) {
   const url = new URL(request.url);
+  meta = { ...meta, ...challengePreview(meta, url) };
   const asset = await env.ASSETS.fetch(new Request(url.origin + (meta.lang === 'en' ? '/en/' : '/'), { headers: request.headers }));
   if (!asset.ok) return asset;
   let html = withMeta(await asset.text(), meta, siteOrigin(url), await pageBody(env, url, meta));

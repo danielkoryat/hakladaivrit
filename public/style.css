@@ -113,7 +113,7 @@ kbd {
   align-items: center;
   gap: .45rem;
   color: var(--c-sub-alt);
-  padding: .45rem .75rem;
+  padding: .45rem .6rem;
   border-radius: var(--radius);
   transition: color var(--t), background var(--t);
   text-decoration: none;
@@ -1215,6 +1215,11 @@ details p { margin: .6rem 0 0 !important; color: var(--c-sub-alt); }
 .badge .small { font-size: .74rem; line-height: 1.3; }
 
 /* ---------- Responsive ---------- */
+/* Seven menu items with labels don't fit next to the logo and the tools; below this width the menu shows icons (each has a tooltip). */
+@media (max-width: 1180px) {
+  .nav a span { display: none; }
+  .header { flex-wrap: wrap; row-gap: .75rem; }
+}
 @media (max-width: 760px) {
   .header { gap: .75rem; padding: 1rem 0; flex-wrap: wrap; }
   .logo-text { font-size: 1.2rem; }
@@ -1236,3 +1241,72 @@ details p { margin: .6rem 0 0 !important; color: var(--c-sub-alt); }
 
 /* English site (dir="ltr"): boxes that are fixed to right-to-left for Hebrew follow the page. */
 :root[dir="ltr"] .c-tip, :root[dir="ltr"] .overlay-card { direction: ltr; }
+
+/* ---------- Tools: keyboard converter and virtual keyboard (tools.js) ---------- */
+.tool .page-head h1 { margin-bottom: .4rem; }
+.tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+.tool-field { display: flex; flex-direction: column; gap: .4rem; }
+.tool-label { color: var(--c-sub-alt); font-size: .9rem; }
+.tool textarea, .race-name input, .race-link input {
+  width: 100%;
+  background: var(--c-sub);
+  color: var(--c-text);
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  padding: .8rem 1rem;
+  font: inherit;
+  font-size: 1.15rem;
+  resize: vertical;
+}
+.tool textarea:focus, .race-name input:focus { outline: none; border-color: var(--c-primary); }
+.tool textarea[readonly] { background: var(--c-key); }
+.tool-actions { margin: 1rem 0 .5rem; align-items: center; }
+.tool-examples { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.link-chip { cursor: pointer; border: 0; font: inherit; color: var(--c-text); }
+.link-chip:hover { background: var(--c-text); color: var(--c-background); }
+.tool-private { font-size: .85rem; }
+.vk-text { font-size: 1.6rem !important; min-height: 7rem; }
+.vk-kb .key { cursor: pointer; user-select: none; touch-action: manipulation; }
+.vk-kb .key:hover { background: var(--c-sub-alt); color: var(--c-background); }
+.vk-kb .key:active { transform: translateY(1px); }
+.vk-option { display: inline-flex; align-items: center; gap: .4rem; color: var(--c-sub-alt); font-size: .9rem; cursor: pointer; }
+
+/* ---------- Typing race (race.js) ---------- */
+.race-name { display: flex; flex-direction: column; gap: .4rem; max-width: 320px; color: var(--c-sub-alt); font-size: .9rem; margin-bottom: 1.2rem; }
+.race-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.race-choice { text-align: start; border: 2px solid transparent; cursor: pointer; color: var(--c-text); font: inherit; transition: border-color var(--t); }
+.race-choice:hover { border-color: var(--c-primary); }
+.race-choice:disabled { opacity: .6; cursor: wait; }
+.race-choice h2 { font-size: 1.2rem; margin: 0 0 .3rem; }
+.race-choice svg { width: 26px; height: 26px; }
+.race-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: 1rem; }
+.race-status { color: var(--c-sub-alt); }
+.race-track { display: flex; flex-direction: column; gap: .55rem; background: var(--c-sub); border-radius: var(--radius-l); padding: 1rem 1.1rem; margin-bottom: 1.2rem; }
+.rt-row { display: grid; grid-template-columns: minmax(6rem, 11rem) 1fr 4.5rem 2rem; align-items: center; gap: .8rem; }
+.rt-row.me .rt-name { color: var(--c-primary); font-weight: 600; }
+.rt-row.left { opacity: .5; }
+.rt-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-lane { position: relative; height: 1.9rem; background: var(--c-background); border-radius: 999px; }
+.rt-fill { height: 100%; border-radius: 999px; background: color-mix(in oklab, var(--c-sub-alt) 30%, transparent); transition: width .3s linear; }
+.rt-row.me .rt-fill { background: color-mix(in oklab, var(--c-primary) 45%, transparent); }
+.rt-row.done .rt-fill { background: color-mix(in oklab, var(--c-success) 40%, transparent); }
+.rt-car { position: absolute; top: 50%; transform: translateY(-50%); font-size: 1.2rem; transition: inset-inline-start .3s linear; }
+.rt-wpm { color: var(--c-sub-alt); font-size: .9rem; text-align: end; }
+.rt-place { font-size: 1.2rem; text-align: center; }
+.race-panel { margin-bottom: 1rem; }
+.race-panel .result-top { margin-bottom: 1.2rem; }
+.race-invite { background: var(--c-sub); border-radius: var(--radius-l); padding: 1rem 1.1rem; margin-bottom: 1.2rem; }
+.race-invite-title { margin-bottom: .6rem; }
+.race-link { display: flex; flex-wrap: wrap; gap: .5rem; }
+.race-link input { flex: 1 1 260px; font-size: 1rem; background: var(--c-background); }
+.race-hint { align-self: center; }
+.race-count { display: flex; align-items: baseline; justify-content: center; gap: .8rem; min-height: 3rem; font-size: 1.2rem; }
+.race-big { font-size: 2.6rem; font-weight: 700; color: var(--c-gold-text); }
+.typing-box.waiting { opacity: .55; }
+.race-results { max-width: 640px; margin-bottom: 1.5rem; }
+.race-results tr.me td { color: var(--c-primary); font-weight: 600; }
+@media (max-width: 760px) {
+  .tool-grid, .race-choices { grid-template-columns: 1fr; }
+  .rt-row { grid-template-columns: 5.5rem 1fr 3.6rem 1.6rem; gap: .5rem; font-size: .9rem; }
+  .vk-text { font-size: 1.3rem !important; }
+}

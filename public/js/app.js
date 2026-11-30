@@ -52,6 +52,9 @@
     else if (page === 'guide') viewGuide();
     else if (page === 'english' && SITE_LANG === 'he') viewEnglish();
     else if (Object.hasOwn(ARTICLES, page) && SITE_LANG === 'he') viewArticle(page);
+    else if (page === 'keyboard-converter' && SITE_LANG === 'he') viewConverter();
+    else if (page === 'virtual-keyboard') viewVirtualKeyboard();
+    else if (page === 'race') viewRace(arg);
     else if (page === 'game') viewGame();
     else if (page === 'leaderboard') viewLeaderboard();
     else if (page === 'texts' && arg === 'mine') viewMyTexts();
