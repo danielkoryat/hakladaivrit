@@ -51,6 +51,7 @@
     else if (page === 'privacy') viewPrivacy();
     else if (page === 'guide') viewGuide();
     else if (page === 'english' && SITE_LANG === 'he') viewEnglish();
+    else if (Object.hasOwn(ARTICLES, page) && SITE_LANG === 'he') viewArticle(page);
     else if (page === 'game') viewGame();
     else if (page === 'leaderboard') viewLeaderboard();
     else if (page === 'texts' && arg === 'mine') viewMyTexts();
@@ -1387,6 +1388,25 @@
     if (token !== Page.token) return;
     view.innerHTML = html;
     Ads.fill(view);
+  }
+
+  // ---------- Articles (Hebrew site only): typing speed, typing for kids, the Hebrew keyboard ----------
+  // The page text is public/content/<name>.html; the titles match PAGES in worker/index.js.
+  const ARTICLES = {
+    'typing-speed': 'כמה מילים לדקה זה טוב? מהירות הקלדה ממוצעת | הקלדה עיוורת',
+    'typing-for-kids': 'הקלדה עיוורת לילדים: מאיזה גיל ואיך מתחילים | הקלדה עיוורת',
+    'hebrew-keyboard': 'מקלדת עברית: איפה כל אות במקלדת ואיזו אצבע לוחצת | הקלדה עיוורת',
+  };
+  async function viewArticle(name) {
+    document.title = ARTICLES[name];
+    const token = Page.token;
+    const html = await content(name);
+    if (token !== Page.token) return;
+    view.innerHTML = html;
+    Ads.fill(view);
+    const kb = $('#layout-kb');
+    if (kb) Keyboard(kb, { colored: true, hebrew: true });
+    if (location.hash.length > 1) { const el = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (el) el.scrollIntoView(); }
   }
 
   // ---------- Privacy policy ----------

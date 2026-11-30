@@ -299,18 +299,19 @@ function Hands(stage, kb, keys) {
 
 // ---------- On-screen keyboard ----------
 // The practised language's character is the big label, the other one sits in the corner.
-function keyLabels(he, en) {
+// `hebrew` keeps the Hebrew label big whatever the practised language (the Hebrew keyboard page).
+function keyLabels(he, en, hebrew) {
   if (he === 'רווח') he = tr('רווח', 'space');
-  const [main, corner] = LANG === 'en' && en ? [en, SITE_LANG === 'en' ? '' : (he === en ? '' : he)] : [he, en];
+  const [main, corner] = LANG === 'en' && en && !hebrew ? [en, SITE_LANG === 'en' ? '' : (he === en ? '' : he)] : [he, en];
   return `<span class="k-he">${esc(main)}</span>${corner ? `<span class="k-en">${esc(corner)}</span>` : ''}`;
 }
 
-function Keyboard(el, { colored = false, hands = false } = {}) {
+function Keyboard(el, { colored = false, hands = false, hebrew = false } = {}) {
   el.innerHTML = `<div class="kb-stage${hands ? ' with-hands' : ''}">` +
     `<div class="kb${colored ? ' colored' : ''}" dir="ltr">${KEY_ROWS.map(row =>
       `<div class="kb-row">${row.map(([code, he, en, f, w = 1]) =>
         `<div class="key f-${f}${code === 'KeyF' || code === 'KeyJ' ? ' bump' : ''}" data-code="${code}" style="--w:${w}">` +
-        keyLabels(he, en) + '</div>').join('')}</div>`).join('')}</div>` +
+        keyLabels(he, en, hebrew) + '</div>').join('')}</div>`).join('')}</div>` +
     `${hands ? '<div class="hands" aria-hidden="true"></div>' : ''}</div>`;
   const keys = {};
   $$('.key', el).forEach(k => { keys[k.dataset.code] = k; });

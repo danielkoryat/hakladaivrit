@@ -292,7 +292,9 @@ sound, and pauses when the tab is hidden.
 ## Two sites: Hebrew and English
 
 The English site lives under `/en` (`/en/test`, `/en/lesson/3`, `/en/texts/science-moon`…) and
-has every page of the Hebrew site except `/english`. It is written in English, runs left to right
+has every page of the Hebrew site except `/english` and the Hebrew articles (`/typing-speed`,
+`/typing-for-kids` and `/hebrew-keyboard`, which answer Hebrew searches about typing speed,
+typing for children and the Hebrew keyboard layout). It is written in English, runs left to right
 and teaches only English typing.
 
 - **One code base:** `data-en.js` sets `SITE_LANG` from the address and defines `tr(he, en)`,

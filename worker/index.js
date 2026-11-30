@@ -660,7 +660,17 @@ const HOME_DESC = 'למדו להקליד בעברית מהר ומדויק בעש
 const PAGES = {
   '/': { title: 'הקלדה עיוורת בעברית | מבחן הקלדה, שיעורים ותרגול', desc: HOME_DESC, priority: '1.0', content: 'home' },
   '/guide': { title: 'מדריך הקלדה עיוורת בעברית: אצבעות, שורת הבית ותוכנית לימוד | הקלדה עיוורת', priority: '0.9', crumb: 'מדריך',
-    content: 'guide', desc: 'מדריך מלא ללימוד הקלדה עיוורת בעברית: איזו אצבע לוחצת על כל מקש, שורת הבית, אותיות סופיות, תנוחה נכונה, תוכנית לימוד ושאלות נפוצות.' },
+    content: 'guide', article: { headline: 'מדריך הקלדה עיוורת בעברית', date: '2026-09-29' },
+    desc: 'מדריך מלא ללימוד הקלדה עיוורת בעברית: איזו אצבע לוחצת על כל מקש, שורת הבית, אותיות סופיות, תנוחה נכונה, תוכנית לימוד ושאלות נפוצות.' },
+  '/typing-speed': { title: 'כמה מילים לדקה זה טוב? מהירות הקלדה ממוצעת | הקלדה עיוורת', priority: '0.8', crumb: 'מהירות הקלדה',
+    content: 'typing-speed', article: { headline: 'כמה מילים לדקה זה טוב? מהירות הקלדה ממוצעת', date: '2026-11-30' },
+    desc: 'מה נחשב מהירות הקלדה טובה: טבלת מילים לדקה ותווים לדקה למתחילים, לממוצע, למהירים ולמקצוענים, למה הדיוק חשוב ואיך עושים מבחן הקלדה אמין.' },
+  '/typing-for-kids': { title: 'הקלדה עיוורת לילדים: מאיזה גיל ואיך מתחילים | הקלדה עיוורת', priority: '0.8', crumb: 'הקלדה לילדים',
+    content: 'typing-for-kids', article: { headline: 'הקלדה עיוורת לילדים: מדריך להורים', date: '2026-11-30' },
+    desc: 'מדריך להורים: מאיזה גיל ילדים יכולים ללמוד הקלדה עיוורת, כמה זמן לתרגל ביום, איך מתחילים עם משחק ושיעורים בחינם, ומה לגבי ילדים עם קשיי כתיבה.' },
+  '/hebrew-keyboard': { title: 'מקלדת עברית: איפה כל אות במקלדת ואיזו אצבע לוחצת | הקלדה עיוורת', priority: '0.8', crumb: 'המקלדת העברית',
+    content: 'hebrew-keyboard', article: { headline: 'המקלדת העברית: איפה כל אות במקלדת', date: '2026-11-30' },
+    desc: 'מפת המקלדת העברית התקנית: איפה כל אות, שורת הבית, איזו אצבע לוחצת על כל מקש, איפה האותיות הסופיות ואיך מוסיפים עברית ב־Windows, ב־Mac ובטלפון.' },
   '/test': { title: 'מבחן הקלדה בעברית: בדקו את מהירות ההקלדה שלכם | הקלדה עיוורת', priority: '0.9', crumb: 'מבחן הקלדה', info: 'test',
     desc: 'מבחן מהירות הקלדה חינמי בעברית לפי זמן, מספר מילים או ציטוט. קבלו מילים לדקה, תווים לדקה, דיוק ורשימה של המקשים שכדאי לשפר.' },
   '/lessons': { title: 'שיעורי הקלדה עיוורת בעברית: 25 שיעורים מדורגים | הקלדה עיוורת', priority: '0.9', crumb: 'שיעורים', info: 'lessons',
@@ -689,7 +699,8 @@ const HOME_DESC_EN = 'Learn to type fast and accurately with all ten fingers: a 
 const PAGES_EN = {
   '/': { title: 'Free Touch Typing Lessons and Typing Test | Hakladaivrit', desc: HOME_DESC_EN, priority: '1.0', content: 'home' },
   '/guide': { title: 'Touch Typing Guide: Finger Placement, Home Row and a Practice Plan | Hakladaivrit', priority: '0.9', crumb: 'Guide',
-    content: 'guide', desc: 'A complete guide to touch typing: which finger presses each key, the home row, posture, a practice plan and answers to common questions.' },
+    content: 'guide', article: { headline: 'Touch typing guide', date: '2026-10-03' },
+    desc: 'A complete guide to touch typing: which finger presses each key, the home row, posture, a practice plan and answers to common questions.' },
   '/test': { title: 'Typing Speed Test: Check Your WPM and Accuracy | Hakladaivrit', priority: '0.9', crumb: 'Typing test', info: 'test',
     desc: 'A free typing speed test by time, word count or quote. Get your words per minute, characters per minute, accuracy and the keys worth improving.' },
   '/lessons': { title: 'Touch Typing Lessons: 24 Step-by-Step Lessons | Hakladaivrit', priority: '0.9', crumb: 'Lessons', info: 'lessons',
@@ -863,11 +874,11 @@ function structuredData(meta, origin, body) {
   } else {
     graph.push(crumbs);
   }
-  if (local === '/guide') {
+  if (meta.article) {
     graph.push({
-      '@type': 'Article', headline: L('מדריך הקלדה עיוורת בעברית', 'Touch typing guide'), description: meta.desc, inLanguage: lang,
+      '@type': 'Article', headline: meta.article.headline, description: meta.desc, inLanguage: lang,
       url: page, mainEntityOfPage: page, image: `${origin}/og-image.png`,
-      author: { '@id': org['@id'] }, publisher: org, datePublished: L('2026-09-29', '2026-10-03'), dateModified: L('2026-09-29', '2026-10-03'),
+      author: { '@id': org['@id'] }, publisher: org, datePublished: meta.article.date, dateModified: meta.article.date,
     });
   }
   if (local === '/lessons' && body.lessons) {
@@ -1066,10 +1077,14 @@ async function llmsTxt(env, url, origin) {
 - איפה אפשר ללמוד הקלדה עיוורת בעברית בחינם? באתר הזה, ${origin}, בלי הרשמה ובלי התקנה.
 - כמה זמן לוקח ללמוד הקלדה עיוורת? עם 15 עד 20 דקות תרגול ביום, רוב האנשים מכירים את כל המקשים אחרי שבוע או שבועיים, ומגיעים למהירות ההקלדה הקודמת שלהם אחרי שלושה או ארבעה שבועות. פירוט ב[מדריך](${origin}/guide).
 - איך בודקים מהירות הקלדה בעברית? ב[מבחן ההקלדה](${origin}/test), לפי זמן (15 עד 120 שניות), מספר מילים או ציטוט.
+- כמה מילים לדקה זה טוב? בהערכה גסה, 35 עד 40 מילים לדקה הן מהירות ממוצעת, ו־60 ומעלה נחשבות מהירות. טבלה מלאה ב[מהירות הקלדה ממוצעת](${origin}/typing-speed).
 
 ## עמודים עיקריים
 - [דף הבית](${origin}/): מה זו הקלדה עיוורת ולמה כדאי ללמוד אותה.
 - [מדריך הקלדה עיוורת בעברית](${origin}/guide): איזו אצבע לוחצת על כל מקש, שורת הבית, אותיות סופיות, תנוחה נכונה, תוכנית לימוד ושאלות נפוצות.
+- [המקלדת העברית](${origin}/hebrew-keyboard): איפה כל אות במקלדת העברית התקנית, שורת הבית, איזו אצבע לוחצת על כל מקש, איפה האותיות הסופיות ואיך מוסיפים עברית למחשב ולטלפון.
+- [כמה מילים לדקה זה טוב](${origin}/typing-speed): מה זה מילים לדקה, טבלת מהירויות הקלדה (מתחילים, ממוצע, מהיר, מקצועי) ואיך עושים מבחן הקלדה אמין.
+- [הקלדה עיוורת לילדים](${origin}/typing-for-kids): מדריך להורים: מאיזה גיל מתחילים, כמה זמן לתרגל ביום, ואיך מתחילים עם המשחק והשיעורים.
 - [מבחן הקלדה בעברית](${origin}/test): מבחן מהירות לפי זמן, מספר מילים או ציטוט.
 - [שיעורי הקלדה](${origin}/lessons): קורס של ${all.length} שיעורים מדורגים.
 - [תרגול חכם](${origin}/practice): תרגול שמתמקד במקשים החלשים של המשתמש.
