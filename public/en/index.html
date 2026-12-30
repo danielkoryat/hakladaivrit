@@ -29,11 +29,12 @@
   <script src="/js/theme-init.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#view">Skip to content</a>
   <div class="app">
     <header class="header">
       <a class="logo" href="/en" aria-label="Touch typing, home page">
         <img src="/favicon.svg" width="36" height="36" alt="">
-        <span class="logo-text">Touch<span>Typing</span></span>
+        <span class="logo-text">Touch <span>Typing</span></span>
       </a>
       <nav class="nav" aria-label="Main navigation">
         <a href="/en/test" data-nav="test" title="Typing test">
@@ -75,14 +76,13 @@
       </div>
     </header>
 
-    <main id="view"></main>
+    <main id="view" tabindex="-1"></main>
 
     <footer class="footer">
       <div class="shortcuts">
-        <span><kbd>Tab</kbd> restart</span>
-        <span><kbd>Esc</kbd> reset</span>
+        <span><kbd>Esc</kbd> restart</span>
       </div>
-      <div class="copy">Touch typing · Hakladaivrit · <a href="/en/guide">Touch typing guide</a> · <a href="/en/texts">Texts to type</a> · <a href="/en/race">Typing race</a> · <a href="/en/virtual-keyboard">Hebrew keyboard online</a> · <a href="/en/game">Typing game for kids</a> · <a href="/en/profile">My stats</a> · <a href="/en/privacy">Privacy policy</a> · <button type="button" class="link-btn footer-feedback" data-feedback>Send feedback</button> · <a href="/?site=he" data-site lang="he" hreflang="he">עברית</a></div>
+      <div class="copy">Touch typing · Hakladaivrit · <a href="/en/guide">Touch typing guide</a> · <a href="/en/texts">Texts to type</a> · <a href="/en/race">Typing race</a> · <a href="/en/virtual-keyboard">Hebrew keyboard online</a> · <a href="/en/game">Typing game for kids</a> · <a href="/en/profile">My stats</a> · <a href="/en/privacy">Privacy policy</a> · <a href="/en/accessibility">Accessibility</a> · <a href="/en/terms">Terms of use</a> · <button type="button" class="link-btn footer-feedback" data-privacy-choices>Privacy settings</button> · <button type="button" class="link-btn footer-feedback" data-feedback>Send feedback</button> · <a href="/?site=he" data-site lang="he" hreflang="he">עברית</a></div>
     </footer>
   </div>
 
@@ -95,6 +95,7 @@
         </button>
       </div>
       <p class="auth-hint">Sign in with your Google account to save your results and progress and get personal lessons on any computer. Progress you made as a guest moves to your account.</p>
+      <p class="auth-hint">Signing in is optional. Google gives us your name, email and account ID, and we store them with your practice results to recognize you and personalize practice. You can see, correct and delete this data. Responsible: Daniel Koryat, <a href="mailto:privacy@hakladaivrit.com">privacy@hakladaivrit.com</a>. Details in the <a href="/en/privacy" target="_blank">privacy policy</a> and <a href="/en/terms" target="_blank">terms of use</a>. Under 18? Ask a parent first.</p>
       <div id="google-btn" class="google-btn"></div>
       <p class="auth-hint" id="auth-unavailable" hidden>Sign-in is not set up on this site yet.</p>
       <p class="form-error" id="auth-error" role="alert"></p>

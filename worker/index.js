@@ -194,12 +194,11 @@ function cleanGame(g) {
   };
 }
 
-// First name and the first letter of the family name, unless the user picked a nickname.
-function boardName(row) {
+// The board is public and children use the site, so the name from Google never appears on it:
+// only a nickname the user picked, or a generic name with a number.
+function boardName(row, lang) {
   if (row.nickname) return row.nickname;
-  const parts = String(row.name || '').trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return 'משתמש אנונימי';
-  return parts.length > 1 ? `${parts[0]} ${[...parts[parts.length - 1]][0]}.` : parts[0];
+  return `${lang === 'en' ? 'Player' : 'שחקן/ית'} ${1000 + (row.uid * 7919) % 9000}`;
 }
 
 // Practice bots keep the board lively and give everyone a target. They are always labelled as bots.
@@ -215,7 +214,7 @@ const BOTS = [
 // Speed boards count tests in one typing language: Hebrew on the Hebrew site, English on the English one.
 async function leaderboard(env, board, me, lang = 'he') {
   const week = Date.now() - 7 * 86400000;
-  const cols = 'u.name AS name, s.nickname AS nickname, COALESCE(s.xp, 0) AS xp';
+  const cols = 's.nickname AS nickname, COALESCE(s.xp, 0) AS xp';
   let sql, bind = [];
   if (board === 'game') {
     sql = `SELECT g.user_id AS uid, MAX(g.score) AS value, ${cols} FROM game_scores g JOIN users u ON u.id = g.user_id
@@ -233,7 +232,7 @@ async function leaderboard(env, board, me, lang = 'he') {
     bind = [board === 'all' ? 0 : week];
   }
   const rows = (await env.DB.prepare(sql).bind(...bind).all()).results.map(r => ({
-    name: boardName(r), value: r.value, xp: r.xp, isMe: !!me && r.uid === me.id,
+    name: boardName(r, lang), value: r.value, xp: r.xp, isMe: !!me && r.uid === me.id,
   }));
   const key = board === 'game' ? 'game' : board === 'xp' ? 'xp' : 'speed';
   BOTS.forEach(b => rows.push({ name: b.name, emoji: b.emoji, value: b[key], xp: b.xp, isBot: true }));
@@ -306,6 +305,8 @@ async function adminStats(env, days, cfg) {
 // admins are not logged.
 const EVENT_TYPES = new Set(['view', 'start', 'finish', 'abandon', 'sign_up', 'login', 'logout', 'share', 'site']);
 const VID = /^[a-z0-9]{16,32}$/;
+// The visitor's choice in the privacy notice (Consent in account.js). Nothing is logged without a yes.
+const consented = request => cookies(request).consent === 'yes' && request.headers.get('Sec-GPC') !== '1';
 const clip = (s, n) => (s == null || s === '' ? null : String(s).slice(0, n));
 
 function visitorInfo(request) {
@@ -340,6 +341,7 @@ const isBotVisit = v => !v.lang || HOSTING_ASNS.has(v.asn);
 async function logEvents(request, env, cfg, events, referrer) {
   const vid = cookies(request).vid || '';
   const ua = request.headers.get('User-Agent') || '';
+  if (!consented(request)) return;
   if (!events.length || !VID.test(vid) || !ua || CRAWLER_UA.test(ua)) return;
   const user = await currentUser(request, env);
   if (user && cfg.admins.has(String(user.email).toLowerCase())) return;
@@ -421,6 +423,39 @@ async function activityPerson(env, cfg, key) {
     : await env.DB.prepare(`${EVENT_ROWS} WHERE e.visitor_id = ?1 ORDER BY e.at DESC, e.id DESC LIMIT 5000`).bind(vid[1]).all();
   results.reverse();
   return { tz: cfg.tz, person: (await people(env, results)).find(p => p.key === key) || null };
+}
+
+// ---------- The user's own data: download and delete ----------
+// Rows logged before signing in have no user_id, but their visitor row links them to the account.
+const OWN_EVENTS = 'user_id = ?1 OR (user_id IS NULL AND visitor_id IN (SELECT id FROM visitors WHERE user_id = ?1))';
+
+async function exportAccount(env, user) {
+  const queries = {
+    account: 'SELECT id, email, name, created_at FROM users WHERE id = ?1',
+    settingsAndGame: 'SELECT data, xp, nickname, show_on_board, updated_at FROM user_state WHERE user_id = ?1',
+    results: 'SELECT at, kind, mode, label, wpm, acc, cpm, secs, errors, chars, lesson_id, stars FROM results WHERE user_id = ?1 ORDER BY at',
+    keys: 'SELECT ch, hits, misses, time_ms, timed FROM key_stats WHERE user_id = ?1',
+    mistypedWords: 'SELECT word, count FROM word_errors WHERE user_id = ?1',
+    lessons: 'SELECT lesson_id, stars, wpm, acc FROM lessons WHERE user_id = ?1',
+    personalBests: 'SELECT mode, wpm FROM pbs WHERE user_id = ?1',
+    gameScores: 'SELECT at, mode, score FROM game_scores WHERE user_id = ?1 ORDER BY at',
+    sessions: 'SELECT expires_at FROM sessions WHERE user_id = ?1',
+    browsers: 'SELECT first_seen, last_seen, referrer, country, city, device, browser, os, lang, asn FROM visitors WHERE user_id = ?1',
+    activity: `SELECT at, type, path, data FROM events WHERE ${OWN_EVENTS} ORDER BY at`,
+    feedback: 'SELECT at, rating, message, contact, path, site, device, browser, os, country FROM feedback WHERE user_id = ?1 ORDER BY at',
+  };
+  const names = Object.keys(queries);
+  const rows = await env.DB.batch(names.map(n => env.DB.prepare(queries[n]).bind(user.id)));
+  return { exportedAt: new Date().toISOString(), ...Object.fromEntries(names.map((n, i) => [n, rows[i].results])) };
+}
+
+async function deleteAccount(env, uid) {
+  const tables = ['feedback', 'visitors', 'game_scores', 'user_state', 'pbs', 'lessons', 'word_errors', 'key_stats', 'results', 'sessions'];
+  await env.DB.batch([
+    env.DB.prepare(`DELETE FROM events WHERE ${OWN_EVENTS}`).bind(uid), // before visitors: it reads them
+    ...tables.map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?1`).bind(uid)),
+    env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(uid),
+  ]);
 }
 
 // ---------- API ----------
@@ -547,13 +582,38 @@ async function api(request, env, route, cfg) {
     const v = visitorInfo(request);
     await env.DB.prepare(`INSERT INTO feedback (at, user_id, visitor_id, rating, message, contact, path, site, device, browser, os, country)
                           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`)
-      .bind(Date.now(), user ? user.id : null, VID.test(vid) ? vid : null, rating, message, contact || null,
+      .bind(Date.now(), user ? user.id : null, consented(request) && VID.test(vid) ? vid : null, rating, message, contact || null,
         clip(body.path, 200), body.site === 'en' ? 'en' : 'he', v.device, v.browser, v.os, v.country).run();
     return json(201, { ok: true });
   }
 
+  // Consent withdrawn: delete what was logged for this browser. The random id in the cookie is the key.
+  if (route === '/track/forget' && method === 'POST') {
+    const vid = cookies(request).vid || '';
+    if (VID.test(vid)) {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM events WHERE visitor_id = ?1').bind(vid),
+        env.DB.prepare('UPDATE feedback SET visitor_id = NULL WHERE visitor_id = ?1').bind(vid),
+        env.DB.prepare('DELETE FROM visitors WHERE id = ?1').bind(vid),
+      ]);
+    }
+    return json(200, { ok: true }, { 'Set-Cookie': 'vid=; Path=/; Max-Age=0; SameSite=Lax' });
+  }
+
   const user = await currentUser(request, env);
   if (!user) return json(401, { error: 'יש להתחבר' });
+
+  // Everything kept about the account, as a file (the right to see one's information).
+  if (route === '/account/export' && method === 'GET') {
+    return json(200, await exportAccount(env, user), { 'Content-Disposition': 'attachment; filename="hakladaivrit-my-data.json"' });
+  }
+
+  if (route === '/account/delete' && method === 'POST') {
+    const body = await readJson(request);
+    if (body.confirm !== true) return json(400, { error: 'נדרש אישור למחיקה' });
+    await deleteAccount(env, user.id);
+    return json(200, { ok: true }, { 'Set-Cookie': sessionCookie(request, '', 0) });
+  }
 
   if (route === '/profile' && method === 'GET') return json(200, await profile(env, user, cfg));
 
@@ -735,7 +795,11 @@ const PAGES = {
   '/english': { title: 'הקלדה עיוורת באנגלית: מבחן, שיעורים ותרגול בחינם | הקלדה עיוורת', priority: '0.8', crumb: 'הקלדה באנגלית', content: 'english',
     desc: 'לומדים הקלדה עיוורת באנגלית בחינם: 24 שיעורים מדורגים, מבחן מהירות, תרגול חכם ומשחק, עם הסברים בעברית וידיים שמראות איזו אצבע ללחוץ.' },
   '/texts/mine': { title: 'תרגול הקלדה על טקסט משלכם | הקלדה עיוורת', desc: HOME_DESC, noindex: true },
-  '/privacy': { title: 'מדיניות פרטיות | הקלדה עיוורת', priority: '0.3', crumb: 'מדיניות פרטיות',
+  '/accessibility': { title: 'הצהרת נגישות | הקלדה עיוורת', priority: '0.3', crumb: 'הצהרת נגישות', content: 'accessibility',
+    desc: 'מה הונגש באתר הקלדה עיוורת, אילו מגבלות עוד קיימות ואיך מדווחים על בעיית נגישות.' },
+  '/terms': { title: 'תנאי שימוש | הקלדה עיוורת', priority: '0.3', crumb: 'תנאי שימוש', content: 'terms',
+    desc: 'תנאי השימוש באתר הקלדה עיוורת: השירות, שימוש הוגן, קטינים, זכויות יוצרים ואחריות.' },
+  '/privacy': { title: 'מדיניות פרטיות | הקלדה עיוורת', priority: '0.3', crumb: 'מדיניות פרטיות', content: 'privacy',
     desc: 'איזה מידע האתר הקלדה עיוורת אוסף, איך הוא משמש ואיך אפשר למחוק אותו.' },
   '/profile': { title: 'הפרופיל שלי | הקלדה עיוורת', desc: HOME_DESC, noindex: true },
   '/admin': { title: 'לוח ניהול | הקלדה עיוורת', desc: HOME_DESC, noindex: true },
@@ -768,7 +832,11 @@ const PAGES_EN = {
   '/leaderboard': { title: 'Leaderboard: The Fastest Typists | Hakladaivrit', priority: '0.6', crumb: 'Leaderboard', info: 'leaderboard',
     desc: 'Who types the fastest? The weekly speed table, the all-time table, the balloon game and XP points.' },
   '/texts/mine': { title: 'Type Your Own Text | Hakladaivrit', desc: HOME_DESC_EN, noindex: true },
-  '/privacy': { title: 'Privacy Policy | Hakladaivrit', priority: '0.3', crumb: 'Privacy policy',
+  '/accessibility': { title: 'Accessibility Statement | Hakladaivrit', priority: '0.3', crumb: 'Accessibility', content: 'accessibility',
+    desc: 'What Hakladaivrit has made accessible, the known limitations and how to report an accessibility problem.' },
+  '/terms': { title: 'Terms of Use | Hakladaivrit', priority: '0.3', crumb: 'Terms of use', content: 'terms',
+    desc: 'Terms of use for Hakladaivrit: the service, fair use, minors, copyright and liability.' },
+  '/privacy': { title: 'Privacy Policy | Hakladaivrit', priority: '0.3', crumb: 'Privacy policy', content: 'privacy',
     desc: 'What information Hakladaivrit collects, how it is used and how you can delete it.' },
   '/profile': { title: 'My Stats | Hakladaivrit', desc: HOME_DESC_EN, noindex: true },
   '/admin': { title: 'Admin | Hakladaivrit', desc: HOME_DESC_EN, noindex: true },
@@ -1099,7 +1167,7 @@ function withMeta(html, meta, origin, body) {
   }
   html = html.replace('</head>', `${head}</head>`);
   if (body.html) {
-    html = html.replace('<main id="view"></main>', `<main id="view"${body.ssr ? ` data-ssr="${body.ssr}"` : ''}>${body.html}</main>`);
+    html = html.replace('<main id="view" tabindex="-1"></main>', `<main id="view" tabindex="-1"${body.ssr ? ` data-ssr="${body.ssr}"` : ''}>${body.html}</main>`);
   }
   return html;
 }
@@ -1325,13 +1393,15 @@ export default {
     }
   },
 
-  // Daily clean-up (cron trigger in wrangler.jsonc): expired sessions, and activity older than a year.
+  // Daily clean-up (cron trigger in wrangler.jsonc): expired sessions, activity older than a year
+  // and feedback older than two years. The privacy policy promises these periods.
   async scheduled(_event, env) {
     const yearAgo = Date.now() - 365 * 86400000;
     await env.DB.batch([
       env.DB.prepare('DELETE FROM sessions WHERE expires_at <= ?1').bind(Date.now()),
       env.DB.prepare('DELETE FROM events WHERE at < ?1').bind(yearAgo),
       env.DB.prepare('DELETE FROM visitors WHERE last_seen < ?1').bind(yearAgo),
+      env.DB.prepare('DELETE FROM feedback WHERE at < ?1').bind(Date.now() - 2 * 365 * 86400000),
     ]);
   },
 };

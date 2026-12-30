@@ -86,7 +86,7 @@ function viewLeaderboard() {
     el.innerHTML = `
       <div class="panel">
         <h2>${tr('איך אני מופיע/ה בטבלה', 'How I appear on the leaderboard')}</h2>
-        <p class="muted small">${tr('כברירת מחדל מוצגים השם הפרטי והאות הראשונה של שם המשפחה. אפשר לבחור כינוי או להסתתר.', 'By default, your first name and first initial of your last name are shown. You can choose a nickname or hide yourself.')}</p>
+        <p class="muted small">${tr('הטבלה פומבית. השם שלכם לא מוצג בה, רק כינוי שתבחרו. בלי כינוי יופיע שם כללי עם מספר, ואפשר גם להסתתר.', 'The board is public. Your name is never shown, only a nickname you choose. Without one you appear under a generic name with a number, and you can also hide yourself.')}</p>
         <div class="mine-row">
           <label class="field inline">${tr('כינוי', 'Nickname')}<input id="nick" maxlength="20" value="${esc(s.nickname)}" placeholder="${tr('למשל: המקליד המהיר', 'e.g.: The Fast Typer')}"></label>
           <label class="check"><input type="checkbox" id="show" ${s.showOnBoard ? 'checked' : ''}> ${tr('להופיע בטבלה', 'Show on leaderboard')}</label>

@@ -361,8 +361,8 @@ XP.
 
 - **Which tests count:** a test counts toward speed only with at least 50 characters and at least
   90% accuracy, so key mashing doesn't pay.
-- **Names:** users appear as first name and last initial, or as a nickname they choose. They can
-  hide themselves.
+- **Names:** users appear under a nickname they choose, or a generic name with a number. The name
+  from Google is never shown to others (board, races or share links). They can hide themselves.
 - **Practice bots:** the board also lists clearly labelled practice bots, from 18 to 90 words per
   minute. They give new visitors targets to beat. They are never presented as real people.
 
@@ -409,6 +409,17 @@ Two small tools for people who arrive from search, both working only in the brow
   and the computer's own keys type Hebrew by position even when Hebrew isn't installed.
 
 ## Security and privacy
+
+- **Consent:** Google Analytics and the activity log run only after a yes in the privacy notice
+  (`Consent` in `account.js`, `privacyNotice` in `app.js`). The answer is the `consent` cookie, and
+  the worker checks it too. Withdrawing it deletes that browser's log (`/api/track/forget`).
+- **The user's own data:** the profile page downloads everything kept about an account
+  (`/api/account/export`) and deletes the account (`/api/account/delete`). A new table with user
+  data must be added to both.
+- **Policy pages:** `/privacy`, `/accessibility` and `/terms` are in `public/content/`, in both
+  languages. Update them, and their date, whenever what the site collects changes. Turning ads on
+  needs a policy update and consent for the ads first.
+- **Accessibility:** Tab is never captured, so the site works by keyboard; Esc restarts an exercise.
 
 - **Content Security Policy:** there is a strict CSP on every page. When ads are enabled, scripts are
   trusted by a fresh nonce on each request instead of by host.

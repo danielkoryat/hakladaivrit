@@ -11,10 +11,10 @@
     "binding": "ASSETS",
     "run_worker_first": [
       "/api/*", "/", "/ads.txt", "/robots.txt", "/sitemap.xml", "/llms.txt",
-      "/test", "/lessons", "/lesson/*", "/practice", "/guide", "/profile", "/admin", "/privacy", "/custom/*",
+      "/test", "/lessons", "/lesson/*", "/practice", "/guide", "/profile", "/admin", "/privacy", "/accessibility", "/terms", "/custom/*",
       "/game", "/leaderboard", "/texts", "/texts/*", "/english", "/typing-speed", "/typing-for-kids", "/hebrew-keyboard",
       "/keyboard-converter", "/virtual-keyboard", "/race", "/race/*", "/en", "/en/*",
-      "/test/", "/lessons/", "/practice/", "/guide/", "/profile/", "/admin/", "/privacy/", "/game/", "/leaderboard/", "/english/",
+      "/test/", "/lessons/", "/practice/", "/guide/", "/profile/", "/admin/", "/privacy/", "/accessibility/", "/terms/", "/game/", "/leaderboard/", "/english/",
       "/typing-speed/", "/typing-for-kids/", "/hebrew-keyboard/", "/keyboard-converter/", "/virtual-keyboard/"
     ],
     "not_found_handling": "404-page"
@@ -59,7 +59,7 @@
     "ADSENSE_SLOT_LESSONS": "",
     "ADSENSE_SLOT_PROFILE": "",
     "ADS_PREVIEW": "0",
-    "CONTACT_EMAIL": "",
+    "CONTACT_EMAIL": "privacy@hakladaivrit.com",
     "REPORT_TZ": "Asia/Jerusalem"
   },
 

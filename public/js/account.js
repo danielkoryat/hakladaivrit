@@ -30,6 +30,7 @@ const Api = {
           'לא נמצא': 'Not found',
           'שגיאת שרת': 'Server error',
           'כתבו כמה מילים לפני השליחה': 'Write a few words before sending',
+          'נדרש אישור למחיקה': 'Please confirm the deletion',
           'כתובת האימייל לא תקינה': 'That email address is not valid',
         };
         msg = translations[data.error] || 'Something went wrong. Please try again.';
@@ -112,7 +113,7 @@ const Account = {
     d.totals.count++;
     d.totals.secs += entry.secs;
     Analytics.finish(r.kind, r.wpm, r.acc);
-    Track.event('finish', { kind: r.kind, label: entry.label, wpm: Math.round(r.wpm), acc: Math.round(r.acc), secs: Math.round(r.secs), chars: r.chars, errors: r.errors, stars: entry.stars });
+    Track.event('finish', { kind: r.kind, label: entry.mode === 'text-mine' ? '' : entry.label, wpm: Math.round(r.wpm), acc: Math.round(r.acc), secs: Math.round(r.secs), chars: r.chars, errors: r.errors, stars: entry.stars });
     const reward = Gamify.award(d, r);
 
     if (this.user) {
@@ -191,6 +192,23 @@ const Account = {
     this.emit();
   },
 
+  // Deletes the account and everything linked to it on the server.
+  async deleteAccount() {
+    await Api.req('POST', '/account/delete', { confirm: true });
+    if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+    this.user = null;
+    this.board = null;
+    this.data = loadLocalProfile();
+    this.emit();
+  },
+
+  // A guest's progress exists only in this browser.
+  clearLocal() {
+    ['profile', 'keyStats', 'lessons', 'pb'].forEach(k => Store.remove(k));
+    this.data = emptyProfile();
+    this.emit();
+  },
+
   async resetStats() {
     this.data.keyStats = {};
     this.data.wordErrors = {};
@@ -237,23 +255,51 @@ const GoogleSignIn = {
   },
 };
 
+// ---------- Consent to statistics ----------
+// Google Analytics and the activity log run only after a yes in the privacy notice (app.js,
+// privacyNotice). The answer is a cookie so the server can check it too. Global Privacy Control
+// counts as a no.
+const Consent = {
+  get choice() { return (/(?:^|;\s*)consent=(yes|no)(?:;|$)/.exec(document.cookie) || [])[1] || null; },
+  get given() { return !navigator.globalPrivacyControl && this.choice === 'yes'; },
+  save(yes) {
+    document.cookie = `consent=${yes ? 'yes' : 'no'}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+  },
+  // Saying no after a yes also deletes what was collected about this browser.
+  async withdraw() {
+    this.save(false);
+    Track.stop();
+    Analytics.stop();
+    await Api.req('POST', '/track/forget', {});
+  },
+};
+
 // ---------- Site analytics (Google Analytics 4) ----------
 // The site switches pages without reloading, so page views are sent manually.
-// Not loaded for admins or when Global Privacy Control is on.
+// Not loaded without consent or for admins.
 const Analytics = {
   id: null,
   first: true,
   init(id) {
-    if (!id || this.id || navigator.globalPrivacyControl || (Account.user && Account.user.isAdmin)) return;
+    if (!id || this.id || !Consent.given || (Account.user && Account.user.isAdmin)) return;
     this.id = id;
+    window[`ga-disable-${id}`] = false;
+    if (window.gtag) return; // already loaded: consent was withdrawn and given again
     window.dataLayer = window.dataLayer || [];
     window.gtag = function gtag() { window.dataLayer.push(arguments); };
     gtag('js', new Date());
-    gtag('config', id, { send_page_view: false });
+    gtag('config', id, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false });
     const s = document.createElement('script');
     s.async = true;
     s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
     document.head.append(s);
+  },
+  stop() {
+    if (this.id) window[`ga-disable-${this.id}`] = true; // Google's own off switch
+    this.id = null;
+    document.cookie.split(';').map(c => c.split('=')[0].trim()).filter(n => /^_ga/.test(n)).forEach(n => {
+      ['', `; Domain=${location.hostname}`, `; Domain=.${location.hostname}`].forEach(d => { document.cookie = `${n}=; Path=/; Max-Age=0${d}`; });
+    });
   },
   event(name, params = {}) {
     if (this.id && !(Account.user && Account.user.isAdmin)) gtag('event', name, params);
@@ -272,12 +318,12 @@ const Analytics = {
 // ---------- Activity log (the admin page's "who did what") ----------
 // Every browser gets a random id (the "vid" cookie). Page views and what the visitor does there
 // (starting, finishing or leaving a session, signing in, sharing) go to /api/track in small
-// batches. Not sent for admins or when Global Privacy Control is on.
+// batches. Not sent without consent or for admins.
 const Track = {
   queue: [],
   run: null,
   ref: document.referrer && !document.referrer.startsWith(location.origin) ? document.referrer : '',
-  get on() { return !navigator.globalPrivacyControl && !(Account.user && Account.user.isAdmin); },
+  get on() { return Consent.given && !(Account.user && Account.user.isAdmin); },
   init() {
     window.addEventListener('pagehide', () => { this.abandon(null, 'closed'); this.flush(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.flush(); });
@@ -285,7 +331,7 @@ const Track = {
   vid() {
     if (/(?:^|;\s*)vid=[a-z0-9]{16,32}(?:;|$)/.test(document.cookie)) return;
     const id = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(36).padStart(2, '0')).join('');
-    document.cookie = `vid=${id}; Path=/; Max-Age=34560000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+    document.cookie = `vid=${id}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
   },
   event(type, data = null, path = location.pathname) {
     if (!this.on) return;
@@ -304,7 +350,9 @@ const Track = {
       body: JSON.stringify({ now: Date.now(), ref: this.ref, events }),
     }).catch(() => {});
   },
-  view() { this.event('view', { title: document.title }); },
+  stop() { clearTimeout(this.timer); this.queue = []; },
+  // The title of a text the visitor pasted is theirs, so it stays out of the log.
+  view() { this.event('view', { title: /\/texts\/mine$/.test(location.pathname) ? tr('הטקסט שלי', 'My own text') : document.title }); },
 
   // Which kind of session runs on a page, for Google Analytics (the same names as training_complete).
   activity(path) {

@@ -120,7 +120,7 @@ function typingRun({ el, text, strict, onDone }) {
     onFinish: (s, tp) => onDone(s, tp),
   });
   Page.onKey = e => {
-    if (e.key === 'Tab' || e.key === 'Escape') { e.preventDefault(); typer.reset(text); return; }
+    if (e.key === 'Escape') { e.preventDefault(); typer.reset(text); return; }
     typer.handleKey(e);
   };
   Page.onLeave = () => typer.destroy();

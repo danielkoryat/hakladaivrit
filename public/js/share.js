@@ -5,7 +5,7 @@
 
 const Share = {
   firstName() {
-    const n = Account.user && Account.user.name ? Account.user.name.trim().split(/\s+/)[0] : '';
+    const n = (Account.user && Account.board && Account.board.nickname) || ''; // only a name the user chose
     return n.slice(0, 16);
   },
 

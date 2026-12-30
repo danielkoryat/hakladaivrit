@@ -5,6 +5,14 @@
   document.addEventListener('keydown', e => {
     if (!Page.onKey || $('dialog[open]')) return;
     if (e.target instanceof Element && e.target.closest('input, textarea, select')) return;
+    // Tab always moves between controls, and Space / Enter work the focused one. Any other key
+    // means typing: let go of the control so the next Space is typed and doesn't press it.
+    if (e.key === 'Tab') return;
+    const control = e.target instanceof Element && e.target.closest('button, a[href], summary');
+    if (control) {
+      if (e.key === ' ' || e.key === 'Enter') return;
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) control.blur();
+    }
     Page.onKey(e);
   });
 
@@ -13,6 +21,7 @@
     path = sitePath(path);
     if (path !== location.pathname) history.pushState(null, '', path);
     route();
+    view.focus({ preventScroll: true }); // screen readers and Tab continue from the new page
   }
   Page.navigate = navigate;
 
@@ -40,7 +49,11 @@
     const [, page = '', arg] = location.pathname.replace(/^\/en(?=\/|$)/, '').replace(/\/+$/, '').split('/');
     const navKey = page === 'lesson' || page === 'custom' ? 'lessons' : page;
     document.body.dataset.page = page || 'home';
-    $$('.nav a').forEach(a => a.classList.toggle('active', a.dataset.nav === navKey));
+    $$('.nav a').forEach(a => {
+      const on = a.dataset.nav === navKey;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
     if (page === 'test') viewTest();
     else if (page === 'lessons') viewLessons();
     else if (page === 'lesson') viewLesson(Number(arg));
@@ -48,7 +61,7 @@
     else if (page === 'practice') viewPractice();
     else if (page === 'profile') viewProfile();
     else if (page === 'admin') viewAdmin();
-    else if (page === 'privacy') viewPrivacy();
+    else if (Object.hasOwn(LEGAL, page)) viewLegal(page);
     else if (page === 'guide') viewGuide();
     else if (page === 'english' && SITE_LANG === 'he') viewEnglish();
     else if (Object.hasOwn(ARTICLES, page) && SITE_LANG === 'he') viewArticle(page);
@@ -82,7 +95,8 @@
   window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/')) { upgradeHashLink(); route(); } });
 
   // Keep Space / Enter from activating a focused button while typing.
-  view.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
+  // Mouse and touch clicks only (detail > 0): keyboard users keep their place on the page.
+  document.addEventListener('click', e => { const b = e.detail > 0 && !e.target.closest('dialog') && e.target.closest('button'); if (b) b.blur(); });
 
   // ---------- Header: account area & login dialog ----------
   function renderUserArea() {
@@ -151,6 +165,7 @@
           <label id="fb-contact-row">${tr('אימייל לתשובה (לא חובה)', 'Email for a reply (optional)')}
             <input id="fb-contact" type="email" maxlength="200" autocomplete="email" dir="ltr">
           </label>
+          <p class="auth-hint">${tr('שליחת הטופס היא רשות. נשתמש בפרטים כדי לטפל בפנייה ולשפר את האתר, לפי', 'Sending this is optional. We use the details to handle your message and improve the site, as described in the')} <a href="/privacy" target="_blank">${tr('מדיניות הפרטיות', 'privacy policy')}</a>.</p>
           <p class="form-error" id="fb-error" role="alert"></p>
           <button type="submit" class="btn primary" id="fb-send">${tr('שליחה', 'Send')}</button>
         </form>`;
@@ -226,7 +241,7 @@
         <div class="stage" id="stage">
           <div class="live"><span class="live-main num" id="live-main"></span><span class="live-sub num" id="live-wpm"></span></div>
           <div class="typing-box idle" id="tb"></div>
-          <div class="under"><button class="icon-btn restart" id="restart" aria-label="${tr('התחלה מחדש', 'Restart')}" title="${tr('התחלה מחדש (Tab)', 'Restart (Tab)')}">${ICON.restart}</button></div>
+          <div class="under"><button class="icon-btn restart" id="restart" aria-label="${tr('התחלה מחדש', 'Restart')}" title="${tr('התחלה מחדש (Esc)', 'Restart (Esc)')}">${ICON.restart}</button></div>
           <div class="kb-wrap" id="kbw"></div>
         </div>
         <div class="result" id="result" hidden></div>
@@ -358,7 +373,7 @@
 
     $('#restart').onclick = () => start();
     Page.onKey = e => {
-      if (e.key === 'Tab' || e.key === 'Escape') { e.preventDefault(); start(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); start(); return; }
       if (!$('#stage').hidden && typer) typer.handleKey(e);
     };
     Page.onLeave = () => typer && typer.destroy();
@@ -538,7 +553,7 @@
     }
 
     Page.onKey = e => {
-      if (e.key === 'Tab' || e.key === 'Escape') { e.preventDefault(); start(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); start(); return; }
       if (!$('#stage').hidden && typer) typer.handleKey(e);
       else if (e.key === 'Enter' && next) navigate(next.href);
     };
@@ -656,7 +671,7 @@
         <div class="stage" id="stage">
           <div class="live"><span class="live-main num" id="live-main"></span><span class="live-sub" id="live-sub"></span></div>
           <div class="typing-box idle" id="tb"></div>
-          <div class="under"><button class="icon-btn restart" id="restart" aria-label="${tr('סבב חדש', 'New round')}" title="${tr('סבב חדש (Tab)', 'New round (Tab)')}">${ICON.restart}</button></div>
+          <div class="under"><button class="icon-btn restart" id="restart" aria-label="${tr('סבב חדש', 'New round')}" title="${tr('סבב חדש (Esc)', 'New round (Esc)')}">${ICON.restart}</button></div>
           <div class="kb-wrap" id="kbw"></div>
         </div>
         <div class="result" id="result" hidden></div>
@@ -839,7 +854,7 @@
       try { await Account.resetStats(); refreshHeat(); toast(tr('נתוני המקשים אופסו', 'Key stats reset')); } catch (e) { toast(e.message, true); }
     };
     Page.onKey = e => {
-      if (e.key === 'Tab' || e.key === 'Escape') { e.preventDefault(); start(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); start(); return; }
       if (!$('#stage').hidden && typer) typer.handleKey(e);
     };
     Page.onLeave = () => typer && typer.destroy();
@@ -963,7 +978,7 @@
         <div class="lv-emoji">${g.rank.emoji}</div>
         <div class="lv-body">
           <div class="lv-title">${SITE_LANG === 'en' ? `Level ${g.level}` : `רמה ${g.level}`} · ${esc(g.rank.name)}</div>
-          <div class="xp-bar" role="progressbar" aria-valuenow="${Math.round(g.levelProgress * 100)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${Math.round(g.levelProgress * 100)}%"></span></div>
+          <div class="xp-bar" role="progressbar" aria-label="${tr('התקדמות לרמה הבאה', 'Progress to the next level')}" aria-valuenow="${Math.round(g.levelProgress * 100)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${Math.round(g.levelProgress * 100)}%"></span></div>
           <div class="muted small">${SITE_LANG === 'en' ? `${g.toNext.toLocaleString('en-US')} XP more for level ${g.level + 1} · ${g.xp.toLocaleString('en-US')} XP total` : `עוד <b class="num">${g.toNext.toLocaleString('he-IL')}</b> XP לרמה ${g.level + 1} · סך הכל <span class="num">${g.xp.toLocaleString('he-IL')}</span> XP`}</div>
         </div>
         <div class="lv-side">
@@ -1078,8 +1093,10 @@
           </table>
         </div>`}
         ${Ads.slot('profile')}
+        ${myDataPanel()}
       </section>`;
 
+    mountMyData();
     if ($('#logout')) $('#logout').onclick = async () => { try { await Account.logout(); route(); } catch (e) { toast(e.message, true); } };
     if ($('#login-cta')) $('#login-cta').onclick = () => openAuth();
     if (!d.history.length) return;
@@ -1412,70 +1429,105 @@
     if (location.hash.length > 1) { const el = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (el) el.scrollIntoView(); }
   }
 
-  // ---------- Privacy policy ----------
-  function viewPrivacy() {
-    document.title = SITE_LANG === 'en' ? 'Privacy Policy | Hakladaivrit' : 'מדיניות פרטיות | הקלדה עיוורת';
-    const email = Account.config.contactEmail;
-    const lastUpdated = new Date().toLocaleDateString(SITE_LANG === 'en' ? 'en-US' : 'he-IL', { month: 'long', year: 'numeric' });
-    const privacyContent = SITE_LANG === 'en' ? `
-      <article class="page content">
-        <h1>Privacy Policy</h1>
-        <p class="muted">Last updated: ${lastUpdated}</p>
+  // ---------- Privacy policy, accessibility statement, terms (public/content/<name>.html) ----------
+  const LEGAL = {
+    privacy: tr('מדיניות פרטיות | הקלדה עיוורת', 'Privacy Policy | Hakladaivrit'),
+    accessibility: tr('הצהרת נגישות | הקלדה עיוורת', 'Accessibility Statement | Hakladaivrit'),
+    terms: tr('תנאי שימוש | הקלדה עיוורת', 'Terms of Use | Hakladaivrit'),
+  };
+  async function viewLegal(name) {
+    document.title = LEGAL[name];
+    const token = Page.token;
+    const html = await content(name);
+    if (token !== Page.token) return;
+    view.innerHTML = html;
+  }
 
-        <h2>What information we collect</h2>
-        <ul>
-          <li><strong>User account</strong>: Sign-in is through Google. We receive your email, name, and account ID only—not your password.</li>
-          <li><strong>Results and practice</strong>: Speed, accuracy, time per keystroke for each key, and words you misspelled, so we can show you analysis and build personalized lessons. Guests: data stays in your browser only.</li>
-          <li><strong>Usage statistics</strong>: We use Google Analytics to understand how many people visit the site, which pages are viewed, and where visitors come from. Google Analytics uses cookies and collects information like device type, browser, approximate location, and IP address (shortened). You can read about <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">how Google uses information</a> and install the <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener">Google Analytics opt-out browser extension</a>. If you enable Global Privacy Control in your browser, Google Analytics won't load.</li>
-          <li><strong>Activity log</strong>: We keep our own record of what happens on the site: pages opened, typing sessions and games started, finished or left midway (with their results), sign-ins and shares, with the time, approximate location (city and country), device type, browser and the site you came from. A random identifier in a cookie (<code>vid</code>) connects one browser's visits; if you sign in, they're linked to your account. Only the site's admins can see this log, it's used to understand and improve the site, and it's deleted after a year. It isn't collected if your browser sends Global Privacy Control.</li>
-          <li><strong>Feedback</strong>: If you send us feedback, we keep your message, rating and the email you chose to leave (if any), with the page you sent it from and your device type. If you're signed in, it's linked to your account. Only the site's admins read it.</li>
-        </ul>
+  // ---------- Privacy notice: agree to statistics, or not ----------
+  // Shown until the visitor answers, and again from "privacy settings" in the footer and the policy.
+  // It never covers the page or takes the focus by itself, and both answers are equally easy.
+  function privacyNotice(asked = false) {
+    const old = $('#privacy-notice');
+    if (old) old.remove();
+    const box = document.createElement('section');
+    box.id = 'privacy-notice';
+    box.className = 'privacy-notice';
+    box.setAttribute('aria-labelledby', 'pn-title');
+    const now = !asked ? '' : Consent.given ? tr('כרגע: מאושר. ', 'Currently on. ') : tr('כרגע: לא מאושר. ', 'Currently off. ');
+    box.innerHTML = navigator.globalPrivacyControl
+      ? `<div><h2 id="pn-title">${tr('הגדרות פרטיות', 'Privacy settings')}</h2>
+          <p>${tr('הדפדפן שלכם מבקש לא לעקוב (Global Privacy Control), ולכן איננו אוספים סטטיסטיקות.', 'Your browser asks not to be tracked (Global Privacy Control), so we collect no statistics.')}</p></div>
+        <div class="pn-actions"><button type="button" class="btn" data-consent="close">${tr('סגירה', 'Close')}</button></div>`
+      : `<div><h2 id="pn-title">${tr('אפשר לאסוף סטטיסטיקות שימוש?', 'May we collect usage statistics?')}</h2>
+          <p>${now}${tr('באישורכם נשמור יומן פעילות ונפעיל Google Analytics, כדי לשפר את האתר. זה לא חובה, והכול עובד גם בלי זה. מתחת לגיל 18? שאלו הורה.', 'If you agree, we keep an activity log and use Google Analytics to improve the site. It is optional, and everything works without it. Under 18? Ask a parent.')} <a href="/privacy">${tr('מדיניות הפרטיות', 'Privacy policy')}</a></p></div>
+        <div class="pn-actions">
+          <button type="button" class="btn" data-consent="no">${tr('לא מאשר/ת', 'No, thanks')}</button>
+          <button type="button" class="btn" data-consent="yes">${tr('מאשר/ת', 'I agree')}</button>
+        </div>`;
+    box.addEventListener('click', async e => {
+      const b = e.target.closest('[data-consent]');
+      if (!b) return;
+      const answer = b.dataset.consent;
+      box.remove();
+      if (asked) view.focus({ preventScroll: true });
+      if (answer === 'yes') {
+        Consent.save(true);
+        Analytics.init(Account.config.gaId);
+        Analytics.page(location.pathname);
+        Track.view();
+      } else if (answer === 'no') {
+        const hadData = Consent.given || /(?:^|;\s*)vid=/.test(document.cookie);
+        if (!hadData) { Consent.save(false); return; }
+        try { await Consent.withdraw(); toast(tr('ההסכמה בוטלה ויומן הפעילות של הדפדפן הזה נמחק', 'Consent withdrawn, and this browser\'s activity log was deleted')); }
+        catch (err) { toast(err.message, true); }
+      }
+    });
+    $('.footer').before(box);
+    if (asked) { box.scrollIntoView({ block: 'nearest' }); $('button', box).focus(); }
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-privacy-choices]')) privacyNotice(true); });
 
-        <h2>Ads</h2>
-        <p>The site may display Google AdSense ads. External vendors, including Google, use cookies to show ads based on your previous visits to this site or other sites. Google's use of cookies for advertising lets them and their partners show you ads based on your visits across the web.</p>
-        <p>You can opt out of personalized ads in <a href="https://adssettings.google.com" target="_blank" rel="noopener">Google's ad settings</a>, and learn more about <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">how Google uses information from sites that use their services</a>.</p>
-
-        <h2>How we use information</h2>
-        <p>Information is used to run the site, save your progress, improve lessons, and understand how the site is used. We don't sell personal data.</p>
-
-        <h2>Deleting information</h2>
-        <p>You can reset your key statistics in the practice page. To request account deletion and all associated data${email ? `, write to us: <a href="mailto:${esc(email)}">${esc(email)}</a>` : ', contact us'}.</p>
-      </article>` : `
-      <article class="page content">
-        <h1>מדיניות פרטיות</h1>
-        <p class="muted">עודכן לאחרונה: ${lastUpdated}</p>
-
-        <h2>איזה מידע נאסף</h2>
-        <ul>
-          <li><strong>חשבון משתמש</strong>: ההתחברות נעשית עם Google. אנו מקבלים מ־Google את כתובת האימייל, השם ומזהה החשבון בלבד, לא את הסיסמה שלכם.</li>
-          <li><strong>תוצאות ותרגול</strong>: מהירות, דיוק, זמני הקשה לכל מקש ומילים שבהן טעיתם, כדי להציג לכם ניתוח ולבנות שיעורים מותאמים אישית. אורחים: הנתונים נשמרים רק בדפדפן שלכם.</li>
-          <li><strong>סטטיסטיקות שימוש</strong>: אנו משתמשים ב־Google Analytics כדי להבין כמה אנשים מבקרים באתר, אילו דפים נצפים ומאיפה מגיעים. Google Analytics משתמש בקובצי Cookie ואוסף מידע כמו סוג המכשיר, הדפדפן, מיקום משוער וכתובת ה־IP (מקוצרת). אפשר לקרוא על <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">האופן שבו Google משתמשת במידע</a> ולהתקין את <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener">תוסף הביטול של Google Analytics</a>. אם הפעלתם בדפדפן Global Privacy Control, Google Analytics לא ייטען.</li>
-          <li><strong>יומן פעילות</strong>: אנו שומרים רישום משלנו של מה שקורה באתר: אילו דפים נפתחו, אימונים ומשחקים שהתחילו, הסתיימו או נעזבו באמצע (עם התוצאות), התחברויות ושיתופים, יחד עם השעה, מיקום משוער (עיר ומדינה), סוג המכשיר, הדפדפן והאתר שממנו הגעתם. מזהה אקראי בקובץ Cookie (<code>vid</code>) מקשר בין הביקורים מאותו דפדפן, ואם תתחברו הם יקושרו לחשבון שלכם. רק מנהלי האתר רואים את היומן, הוא משמש להבנת השימוש באתר ולשיפורו, והוא נמחק אחרי שנה. היומן לא נאסף אם הדפדפן שלכם שולח Global Privacy Control.</li>
-          <li><strong>משוב</strong>: אם תשלחו לנו משוב, נשמור את ההודעה, הדירוג והאימייל שבחרתם להשאיר (אם השארתם), יחד עם הדף שממנו נשלח וסוג המכשיר. אם אתם מחוברים, המשוב יקושר לחשבון שלכם. רק מנהלי האתר קוראים אותו.</li>
-        </ul>
-
-        <h2>פרסומות</h2>
-        <p>האתר עשוי להציג פרסומות של Google AdSense. ספקים חיצוניים, כולל Google, משתמשים בקובצי Cookie כדי להציג פרסומות על סמך ביקורים קודמים שלכם באתר זה או באתרים אחרים. השימוש של Google בקובצי Cookie לפרסום מאפשר לה ולשותפיה להציג לכם פרסומות על סמך ביקוריכם באתרים שונים באינטרנט.</p>
-        <p>אפשר לבטל פרסום מותאם אישית ב<a href="https://adssettings.google.com" target="_blank" rel="noopener">הגדרות המודעות של Google</a>, ולקרוא עוד על <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">האופן שבו Google משתמשת במידע מאתרים שמשתמשים בשירותיה</a>.</p>
-
-        <h2>שימוש במידע</h2>
-        <p>המידע משמש להפעלת האתר, לשמירת ההתקדמות שלכם, לשיפור השיעורים ולהבנת השימוש באתר. איננו מוכרים מידע אישי.</p>
-
-        <h2>מחיקת מידע</h2>
-        <p>אפשר לאפס את נתוני המקשים בדף התרגול. לבקשה למחיקת החשבון וכל הנתונים הקשורים אליו${email ? ` כתבו אלינו: <a href="mailto:${esc(email)}">${esc(email)}</a>` : ' פנו אלינו'}.</p>
-      </article>`;
-    view.innerHTML = privacyContent;
+  // ---------- Profile: download or delete my data ----------
+  const myDataPanel = () => `
+    <section class="panel my-data" aria-labelledby="my-data-title">
+      <h2 id="my-data-title">${tr('המידע שלי', 'My data')}</h2>
+      <p class="muted">${Account.user ? tr('אפשר להוריד עותק של כל המידע ששמור בחשבון, או למחוק את החשבון ואת כל המידע שלו לצמיתות.', 'Download a copy of everything stored in your account, or permanently delete the account and all its data.')
+    : tr('ההתקדמות שלכם נשמרת בדפדפן הזה. אפשר למחוק אותה.', 'Your progress is kept in this browser. You can delete it.')} <a href="/privacy">${tr('מדיניות הפרטיות', 'Privacy policy')}</a></p>
+      <div class="actions" id="my-data-actions">
+        ${Account.user ? `<a class="btn" href="/api/account/export" target="_blank" download="hakladaivrit-my-data.json">${tr('הורדת המידע שלי', 'Download my data')}</a>` : ''}
+        <button type="button" class="btn" id="my-data-delete">${Account.user ? tr('מחיקת החשבון', 'Delete my account') : tr('מחיקת ההתקדמות מהדפדפן', 'Delete progress from this browser')}</button>
+      </div>
+      <div id="my-data-confirm" hidden>
+        <p><strong>${Account.user ? tr('למחוק את החשבון וכל המידע? אי אפשר לשחזר.', 'Delete the account and all its data? This can\'t be undone.') : tr('למחוק את ההתקדמות? אי אפשר לשחזר.', 'Delete your progress? This can\'t be undone.')}</strong></p>
+        <div class="actions">
+          <button type="button" class="btn" id="my-data-cancel">${tr('ביטול', 'Cancel')}</button>
+          <button type="button" class="btn danger" id="my-data-yes">${tr('כן, למחוק', 'Yes, delete')}</button>
+        </div>
+      </div>
+    </section>`;
+  function mountMyData() {
+    const ask = on => { $('#my-data-confirm').hidden = !on; $('#my-data-actions').hidden = on; $(on ? '#my-data-cancel' : '#my-data-delete').focus(); };
+    $('#my-data-delete').onclick = () => ask(true);
+    $('#my-data-cancel').onclick = () => ask(false);
+    $('#my-data-yes').onclick = async () => {
+      $('#my-data-yes').disabled = true;
+      try {
+        if (Account.user) { await Account.deleteAccount(); toast(tr('החשבון וכל המידע שלו נמחקו', 'Your account and all its data were deleted')); }
+        else { Account.clearLocal(); toast(tr('ההתקדמות נמחקה', 'Your progress was deleted')); }
+        route();
+      } catch (e) { $('#my-data-yes').disabled = false; toast(e.message, true); }
+    };
   }
 
   // ---------- Header: level, streak and daily goal ----------
   function renderGameChip() {
     const g = Gamify.summary(Account.data);
     const el = $('#game-chip');
-    el.innerHTML = `
-      <span class="gc-streak${g.streak ? ' on' : ''}" title="${tr('ימים ברצף', 'days in a row')}">${ICON.flame}<b class="num">${g.streak}</b></span>
-      <span class="gc-level" title="${SITE_LANG === 'en' ? `Level ${g.level}: ${esc(g.rank.name)}` : `רמה ${g.level}: ${esc(g.rank.name)}`}">${g.rank.emoji}<b class="num">${g.level}</b></span>
-      <span class="gc-goal" title="${SITE_LANG === 'en' ? `Daily goal: ${g.today} of ${g.goal} XP` : `יעד יומי: ${g.today} מתוך ${g.goal} XP`}" style="--p:${Math.round(g.goalProgress * 100)}"></span>`;
-    el.setAttribute('aria-label', SITE_LANG === 'en' ? `Level ${g.level}, ${g.streak} days in a row, ${g.today} of ${g.goal} points today` : `רמה ${g.level}, ${g.streak} ימים ברצף, ${g.today} מתוך ${g.goal} נקודות היום`);
+    const label = SITE_LANG === 'en' ? `Level ${g.level}, ${g.streak} days in a row, ${g.today} of ${g.goal} points today` : `רמה ${g.level}, ${g.streak} ימים ברצף, ${g.today} מתוך ${g.goal} נקודות היום`;
+    el.innerHTML = `<span class="sr-only">${label}</span>
+      <span aria-hidden="true" class="gc-streak${g.streak ? ' on' : ''}" title="${tr('ימים ברצף', 'days in a row')}">${ICON.flame}<b class="num">${g.streak}</b></span>
+      <span aria-hidden="true" class="gc-level" title="${SITE_LANG === 'en' ? `Level ${g.level}: ${esc(g.rank.name)}` : `רמה ${g.level}: ${esc(g.rank.name)}`}">${g.rank.emoji}<b class="num">${g.level}</b></span>
+      <span aria-hidden="true" class="gc-goal" title="${SITE_LANG === 'en' ? `Daily goal: ${g.today} of ${g.goal} XP` : `יעד יומי: ${g.today} מתוך ${g.goal} XP`}" style="--p:${Math.round(g.goalProgress * 100)}"></span>`;
   }
   Account.on(renderGameChip);
 
@@ -1529,5 +1581,6 @@
     Analytics.init(Account.config.gaId);
     Track.init();
     route();
+    if (!Consent.choice && !navigator.globalPrivacyControl) privacyNotice();
   });
 })();

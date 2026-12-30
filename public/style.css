@@ -69,6 +69,8 @@ body {
 }
 a { color: var(--c-primary); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: .25rem; }
+/* Links inside running text can't rely on colour alone. */
+:is(p, li, td, dd, .site-note) > a:not(.btn, .card), .legal a { text-decoration: underline; text-underline-offset: .2rem; }
 button { font: inherit; color: inherit; }
 kbd {
   font-family: var(--mono);
@@ -105,8 +107,8 @@ kbd {
   text-decoration: none !important;
 }
 .logo img { width: 36px; height: 36px; display: block; }
-.logo-text { font-size: 1.5rem; font-weight: 700; letter-spacing: -.01em; }
-.logo-text span { color: var(--c-sub-alt); margin-inline-start: .3rem; font-weight: 500; }
+.logo-text { white-space: nowrap; font-size: 1.5rem; font-weight: 700; letter-spacing: -.01em; }
+.logo-text span { color: var(--c-sub-alt); margin-inline-start: 0; font-weight: 500; }
 .nav { display: flex; gap: .25rem; margin-inline-start: auto; }
 .nav a {
   display: flex;
@@ -1209,9 +1211,9 @@ details p { margin: .6rem 0 0 !important; color: var(--c-sub-alt); }
   background: var(--c-sub);
   border-radius: var(--radius);
   padding: .8rem .6rem;
-  opacity: .55;
 }
-.badge.on { opacity: 1; background: color-mix(in oklab, var(--c-gold) 14%, var(--c-sub)); }
+.badge:not(.on) .bd-emoji { opacity: .55; }
+.badge.on { background: color-mix(in oklab, var(--c-gold) 14%, var(--c-sub)); }
 .bd-emoji { font-size: 1.9rem; line-height: 1.2; }
 .badge b { font-size: .9rem; }
 .badge .small { font-size: .74rem; line-height: 1.3; }
@@ -1317,3 +1319,30 @@ details p { margin: .6rem 0 0 !important; color: var(--c-sub-alt); }
 .site-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem .9rem; background: var(--c-sub); border-radius: var(--radius); padding: .55rem 1rem; margin-bottom: 1rem; font-size: .92rem; color: var(--c-sub-alt); }
 .site-note b { color: var(--c-text); }
 .site-note-close { width: 1.8rem; height: 1.8rem; font-size: 1.2rem; line-height: 1; }
+
+/* ---------- Accessibility ---------- */
+.skip-link { position: absolute; top: -10rem; inset-inline-start: 1rem; z-index: 100; background: var(--c-strong); color: #fff; padding: .7rem 1.1rem; border-radius: 0 0 var(--radius) var(--radius); }
+.skip-link:focus { top: 0; }
+#view:focus { outline: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ---------- Privacy notice (app.js, privacyNotice) and "my data" on the profile ---------- */
+.privacy-notice { position: sticky; bottom: .75rem; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; background: var(--c-sub); border: 1px solid var(--c-grid); border-radius: var(--radius-l); box-shadow: var(--shadow); padding: .9rem 1.2rem; font-size: .88rem; }
+.privacy-notice > div:first-child { flex: 1 1 24rem; }
+.privacy-notice h2 { font-size: 1rem; margin: 0 0 .2rem; }
+.privacy-notice p { margin: 0; }
+.pn-actions { display: flex; gap: .6rem; }
+.pn-actions .btn { background: var(--c-strong); color: #fff; }
+.pn-actions .btn:hover { background: var(--c-text); color: var(--c-background); }
+.my-data { margin-top: 1.5rem; }
+.my-data .actions[hidden] { display: none; }
+.btn.danger { background: var(--c-error); color: var(--c-background); }
+.race-name-note { margin: .3rem 0 1rem; }
+.legal h2 { margin-top: 2rem; }
+/* Muted text on tinted backgrounds needs a lighter grey to reach 4.5:1. */
+[data-theme="dark"] .board-list li:nth-child(-n+3) { --c-sub-alt: #b3afc9; }
+[data-theme="dark"] .f-th .k-he { color: var(--c-text); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.my-data .btn:not(.danger, :hover) { background: var(--c-background); }

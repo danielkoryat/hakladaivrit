@@ -8,8 +8,7 @@ const RaceName = {
   get() {
     const saved = Store.get('raceName', '');
     if (saved) return saved;
-    const first = Account.user && Account.user.name ? Account.user.name.trim().split(/\s+/)[0] : '';
-    return (Account.board && Account.board.nickname) || first || '';
+    return (Account.board && Account.board.nickname) || ''; // not the Google name: strangers see it
   },
   set(v) { Store.set('raceName', String(v || '').trim().slice(0, 20)); },
   orGuest() { return this.get() || `${tr('אורח/ת', 'Guest')} ${100 + rand(900)}`; },
@@ -26,8 +25,9 @@ function viewRaceLobby() {
         <p class="muted">${tr(`כולם מקלידים את אותו הטקסט ${IN_LANG} בזמן אמת. מי שמסיים ראשון מנצח.`, 'Everyone types the same text at the same time. First to finish wins.')}</p>
       </div>
       <label class="race-name">${tr('השם שלכם במרוץ', 'Your name in the race')}
-        <input id="race-name" maxlength="20" autocomplete="nickname" value="${esc(RaceName.get())}" placeholder="${tr('למשל: דנה', 'e.g. Dana')}">
+        <input id="race-name" maxlength="20" autocomplete="nickname" value="${esc(RaceName.get())}" placeholder="${tr('למשל: דנה', 'e.g. Dana')}" aria-describedby="race-name-note">
       </label>
+      <p class="muted small race-name-note" id="race-name-note">${tr('כל מי שבמרוץ רואה את השם. בחרו כינוי, לא שם מלא.', 'Everyone in the race sees this name. Pick a nickname, not your full name.')}</p>
       <div class="race-choices">
         <button class="card race-choice" id="race-friends">
           <span class="card-icon">${ICON.user}</span>
