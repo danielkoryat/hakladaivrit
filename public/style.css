@@ -806,6 +806,8 @@ details p { margin: .6rem 0 0 !important; color: var(--c-sub-alt); }
 .user-chip.admin { margin-inline-end: .4rem; color: var(--c-primary); }
 .footer a { color: var(--c-sub-alt); text-decoration: underline; text-underline-offset: .2rem; }
 .footer a:hover { color: var(--c-text); }
+.footer-badge { flex-basis: 100%; text-align: center; }
+.footer-badge img { vertical-align: middle; }
 
 .ga-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 

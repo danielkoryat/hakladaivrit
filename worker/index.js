@@ -1189,7 +1189,7 @@ function csp(cfg, nonce) {
   const gsi = cfg.googleClientId ? ' https://accounts.google.com/gsi/' : '';
   return `default-src 'self'; script-src 'self'${cfg.gaId ? ' https://www.googletagmanager.com' : ''}${gsi ? ' https://accounts.google.com/gsi/client' : ''}; ` +
     `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com${gsi}; font-src https://fonts.gstatic.com; ` +
-    `img-src 'self' data:${ga}${cfg.googleClientId ? ' https://*.googleusercontent.com' : ''}; ` +
+    `img-src 'self' data: https://lomdania.co.il${ga}${cfg.googleClientId ? ' https://*.googleusercontent.com' : ''}; ` +
     `connect-src 'self'${ga}${gsi}; frame-src${gsi || " 'none'"}; frame-ancestors 'none'`;
 }
 
