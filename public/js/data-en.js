@@ -73,7 +73,6 @@ const EN_QUOTES = [
   { text: 'It does not matter how slowly you go as long as you do not stop.', source: 'Confucius' },
   { text: 'Knowing is not enough; we must apply. Willing is not enough; we must do.', source: 'Johann Wolfgang von Goethe' },
   { text: 'All that glitters is not gold.', source: 'William Shakespeare' },
-  { text: 'We are what we repeatedly do. Excellence, then, is not an act, but a habit.', source: 'Will Durant' },
   { text: 'The secret of getting ahead is getting started.', source: 'Mark Twain' },
   { text: 'Nothing in life is to be feared, it is only to be understood.', source: 'Marie Curie' },
   { text: 'Four score and seven years ago our fathers brought forth on this continent a new nation.', source: 'Abraham Lincoln' },
